@@ -1,19 +1,19 @@
-// Session boundary: auth is an httpOnly cookie the backend owns; the frontend's one
-// duty is wiping the react-query cache so one account's data never renders for the next.
+// Session boundary: Clerk owns identity; the frontend's duty is wiping the react-query
+// cache and the active-company pointer so one account's data never renders for the next.
 import { queryClient } from "./queryClient";
-import { apiPost } from "./api";
+import { setActiveCompany } from "./api";
 
-// Call after every successful login/signup.
 export function beginSession(): void {
   queryClient.clear();
 }
 
-// Call from every sign-out control; the hard redirect resets all in-memory state.
-export async function endSession(redirectTo: string = "/login"): Promise<void> {
+// Every sign-out control goes through here with Clerk's signOut.
+export async function endSession(signOut: () => Promise<unknown>): Promise<void> {
   try {
-    await apiPost("/auth/logout");
+    await signOut();
   } finally {
+    setActiveCompany(null);
     queryClient.clear();
-    window.location.assign(redirectTo);
+    window.location.assign("/");
   }
 }

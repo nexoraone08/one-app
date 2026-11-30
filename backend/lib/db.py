@@ -18,7 +18,36 @@ logger = logging.getLogger(__name__)
 
 # One entry per collection: every field a route filters, sorts, or dedupes on. Applied by ensure_indexes() at startup.
 INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [IndexModel([("timestamp", DESCENDING)], name="timestamp_desc")],
+    "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
+              IndexModel([("email", ASCENDING)], name="email")],
+    "companies": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                  IndexModel([("created_at", DESCENDING)], name="created_desc")],
+    "memberships": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                    IndexModel([("user_id", ASCENDING), ("status", ASCENDING), ("company_id", ASCENDING)], name="user_status_company"),
+                    IndexModel([("company_id", ASCENDING), ("email", ASCENDING)], name="company_email"),
+                    IndexModel([("email", ASCENDING), ("status", ASCENDING)], name="email_status")],
+    "plans": [IndexModel([("id", ASCENDING)], name="id", unique=True)],
+    "clients": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                IndexModel([("company_id", ASCENDING), ("archived", ASCENDING), ("name", ASCENDING)], name="company_archived_name")],
+    "products": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                 IndexModel([("company_id", ASCENDING), ("name", ASCENDING)], name="company_name"),
+                 IndexModel([("company_id", ASCENDING), ("code", ASCENDING)], name="company_code")],
+    "sales": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+              IndexModel([("company_id", ASCENDING), ("created_at", DESCENDING)], name="company_created"),
+              IndexModel([("company_id", ASCENDING), ("client_id", ASCENDING)], name="company_client"),
+              IndexModel([("company_id", ASCENDING), ("date", ASCENDING)], name="company_date"),
+              IndexModel([("company_id", ASCENDING), ("idempotency_key", ASCENDING)], name="company_idem", unique=True,
+                         partialFilterExpression={"idempotency_key": {"$type": "string"}})],
+    "payments": [IndexModel([("id", ASCENDING)], name="id", unique=True),
+                 IndexModel([("company_id", ASCENDING), ("sale_id", ASCENDING)], name="company_sale"),
+                 IndexModel([("company_id", ASCENDING), ("client_id", ASCENDING)], name="company_client"),
+                 IndexModel([("company_id", ASCENDING), ("idempotency_key", ASCENDING)], name="company_idem", unique=True,
+                            partialFilterExpression={"idempotency_key": {"$type": "string"}})],
+    "stock_movements": [IndexModel([("company_id", ASCENDING), ("product_id", ASCENDING), ("created_at", DESCENDING)], name="company_product"),
+                        IndexModel([("company_id", ASCENDING), ("ref", ASCENDING)], name="company_ref")],
+    "audit_logs": [IndexModel([("company_id", ASCENDING), ("created_at", DESCENDING)], name="company_created"),
+                   IndexModel([("company_id", ASCENDING), ("entity", ASCENDING), ("entity_id", ASCENDING)], name="company_entity"),
+                   IndexModel([("scope", ASCENDING), ("created_at", DESCENDING)], name="scope_created")],
 }
 
 

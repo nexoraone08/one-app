@@ -1,0 +1,147 @@
+"""Pydantic v2 request/response models. Mirrored by hand in frontend/src/lib/types.ts."""
+
+from typing import Literal, Optional
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
+
+CommMode = Literal["auto", "manual", "none"]
+PaymentType = Literal["cash", "installments", "deferred"]
+
+
+class CompanyCreate(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    document: Optional[str] = Field(default=None, max_length=30)
+    segment: str = Field(default="varejo", max_length=60)
+    phone: Optional[str] = Field(default=None, max_length=30)
+
+
+class CompanyUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=120)
+    document: Optional[str] = Field(default=None, max_length=30)
+    segment: Optional[str] = Field(default=None, max_length=60)
+    phone: Optional[str] = Field(default=None, max_length=30)
+
+
+class OwnerSettingsUpdate(BaseModel):
+    modules: Optional[dict[str, bool]] = None
+    messaging_block: Optional[bool] = None
+    default_comm_mode: Optional[CommMode] = None
+    stock_auto_deduct: Optional[bool] = None
+    allow_negative_stock: Optional[bool] = None
+
+
+class ClientIn(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    whatsapp: Optional[str] = Field(default=None, max_length=30)
+    email: Optional[EmailStr] = None
+    address: Optional[str] = Field(default=None, max_length=300)
+    document: Optional[str] = Field(default=None, max_length=30)
+    notes: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def blank_email(cls, v):
+        return v or None
+
+
+class ClientCommUpdate(BaseModel):
+    comm_mode: CommMode
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class ProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    code: Optional[str] = Field(default=None, max_length=40)
+    category: Optional[str] = Field(default=None, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=2000)
+    image_url: Optional[str] = Field(default=None, max_length=1000)
+    cost: float = Field(default=0, ge=0)
+    price: float = Field(ge=0)
+    unit: str = Field(default="un", max_length=10)
+    track_stock: bool = False
+    min_stock: float = Field(default=0, ge=0)
+    active: bool = True
+
+
+class StockMoveIn(BaseModel):
+    type: Literal["in", "out", "adjust"]
+    quantity: float = Field(gt=0)
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class SaleItemIn(BaseModel):
+    product_id: str
+    quantity: float = Field(gt=0)
+    unit_price: Optional[float] = Field(default=None, ge=0)
+
+
+class InstallmentIn(BaseModel):
+    amount: float = Field(gt=0)
+    due_date: str  # YYYY-MM-DD
+
+
+class SaleCreate(BaseModel):
+    client_id: str
+    date: Optional[str] = None
+    items: list[SaleItemIn] = Field(min_length=1)
+    discount: float = Field(default=0, ge=0)
+    payment_method: str = "pix"
+    payment_type: PaymentType = "cash"
+    installments: Optional[list[InstallmentIn]] = None
+    paid_now: bool = False  # for cash sales: register the full payment immediately
+    comm_mode: Optional[CommMode] = None
+    notes: Optional[str] = Field(default=None, max_length=2000)
+    idempotency_key: Optional[str] = Field(default=None, max_length=80)
+
+
+class SaleCancel(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class InstallmentReschedule(BaseModel):
+    due_date: str
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class PaymentIn(BaseModel):
+    installment_id: str
+    amount: float = Field(gt=0)
+    method: str = "pix"
+    paid_at: Optional[str] = None
+    notes: Optional[str] = Field(default=None, max_length=500)
+    idempotency_key: Optional[str] = Field(default=None, max_length=80)
+
+
+class PaymentReverse(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+class MemberInvite(BaseModel):
+    email: EmailStr
+    role: str
+    name: Optional[str] = Field(default=None, max_length=120)
+
+
+class MemberUpdate(BaseModel):
+    role: Optional[str] = None
+    status: Optional[Literal["active", "blocked"]] = None
+    permissions: Optional[list[str]] = None
+    reset_permissions: bool = False
+    discount_limit_pct: Optional[float] = Field(default=None, ge=0, le=100)
+
+
+class PlanUpdate(BaseModel):
+    name: Optional[str] = None
+    price: Optional[float] = Field(default=None, ge=0)
+    active: Optional[bool] = None
+    limits: Optional[dict[str, int]] = None
+    modules: Optional[list[str]] = None
+
+
+class AdminCompanyUpdate(BaseModel):
+    status: Optional[Literal["active", "suspended", "cancelled"]] = None
+    plan_id: Optional[str] = None
+    subscription_status: Optional[Literal["trialing", "active", "past_due", "cancelled"]] = None
+    extend_trial_days: Optional[int] = Field(default=None, ge=1, le=60)
+    reason: Optional[str] = Field(default=None, max_length=300)

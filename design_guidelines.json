@@ -1,0 +1,265 @@
+{
+  "theme": "dark_primary_with_light_neutral_support",
+  "project_name": "NEXORA ONE",
+  "brand_identity": {
+    "name": "NEXORA ONE",
+    "parent_brand": "Nexora AI",
+    "slogan": "Sua empresa. Tudo conectado. Uma inteligência.",
+    "sub_headline": "Menos trabalho operacional. Mais controle. Mais crescimento.",
+    "logo_concept": "Geometric 'N' monogram rendered as interconnected neural-circuit polyline strokes with electric blue (#2563EB) to cyan (#06B6D4) gradient, accompanied by bold uppercase 'NEXORA' in Sora font and a pill badge with 'ONE' in cyan glow."
+  },
+  "typography": {
+    "font_family_heading": "Sora Variable, sans-serif",
+    "font_family_body": "Inter Variable, sans-serif",
+    "font_family_mono": "JetBrains Mono Variable, monospace",
+    "css_import_instructions": "In frontend/src/index.css, import '@fontsource-variable/sora'; and '@fontsource-variable/inter'; and '@fontsource-variable/jetbrains-mono';",
+    "theme_tokens": {
+      "--font-sans": "'Inter Variable', sans-serif",
+      "--font-heading": "'Sora Variable', sans-serif",
+      "--font-mono": "'JetBrains Mono Variable', monospace"
+    },
+    "scale_px": {
+      "display": 56,
+      "h1": 42,
+      "h2": 32,
+      "h3": 24,
+      "h4": 18,
+      "body": 16,
+      "caption": 14,
+      "micro": 12
+    },
+    "rules": {
+      "headings": "font-heading font-bold tracking-tight text-white",
+      "section_titles": "font-heading font-semibold tracking-tight text-slate-100",
+      "body": "font-sans text-base leading-relaxed text-slate-300",
+      "labels": "font-sans text-xs uppercase tracking-wider font-semibold text-slate-400",
+      "metrics_numbers": "font-heading font-bold tracking-tight text-white",
+      "code_mono": "font-mono text-xs text-cyan-300"
+    }
+  },
+  "colors": {
+    "palette_notes": "Deep obsidian blue #101827 as background canvas, Electric Blue #2563EB as primary action/brand kinetic trigger, Cyan #06B6D4 as intelligence/AI accent, Slate Light #F1F5F9 for high-contrast crisp text & highlights, White #FFFFFF for pure contrast.",
+    "accent": "#2563EB",
+    "on_accent": "#FFFFFF",
+    "ai_accent": "#06B6D4",
+    "on_ai_accent": "#101827",
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#101827",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "border": "#1E293B",
+          "link": "#38BDF8",
+          "error": "#F87171",
+          "success": "#34D399",
+          "warning": "#FBBF24"
+        }
+      },
+      {
+        "name": "sidebar",
+        "kind": "solid",
+        "bg": "#0B0F19",
+        "on_bg": "#F1F5F9",
+        "on_bg_muted": "#64748B",
+        "roles": {
+          "active_item_bg": "#1E293B",
+          "active_item_text": "#38BDF8",
+          "border": "#1E293B"
+        }
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#1E293B",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#CBD5E1",
+        "roles": {
+          "border": "#334155",
+          "link": "#38BDF8",
+          "error": "#FCA5A5",
+          "success": "#6EE7B7",
+          "warning": "#FDE68A"
+        }
+      },
+      {
+        "name": "card_subtle",
+        "kind": "solid",
+        "bg": "#131D2E",
+        "on_bg": "#F8FAFC",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "border": "#1E2E48",
+          "hover_border": "#2563EB"
+        }
+      },
+      {
+        "name": "glass_header",
+        "kind": "glass",
+        "contrast_against": "#101827",
+        "guarantee": "backdrop-blur-xl bg-[#101827]/80 border-b border-slate-800",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#94A3B8",
+        "roles": {
+          "link": "#38BDF8"
+        }
+      },
+      {
+        "name": "hero_banner",
+        "kind": "gradient",
+        "contrast_against": "#101827",
+        "guarantee": "radial-gradient(ellipse at top, rgba(37,99,235,0.15), rgba(6,182,212,0.05), transparent 70%), linear-gradient(to bottom, #101827, #0B0F19)",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#CBD5E1"
+      },
+      {
+        "name": "modal_overlay",
+        "kind": "glass",
+        "contrast_against": "#0B0F19",
+        "guarantee": "backdrop-blur-md bg-black/70",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#94A3B8"
+      },
+      {
+        "name": "badge_ai",
+        "kind": "solid",
+        "bg": "rgba(6,182,212,0.12)",
+        "on_bg": "#22D3EE",
+        "on_bg_muted": "#06B6D4"
+      },
+      {
+        "name": "badge_success",
+        "kind": "solid",
+        "bg": "rgba(16,185,129,0.12)",
+        "on_bg": "#34D399",
+        "on_bg_muted": "#10B981"
+      },
+      {
+        "name": "badge_warning",
+        "kind": "solid",
+        "bg": "rgba(245,158,11,0.12)",
+        "on_bg": "#FBBF24",
+        "on_bg_muted": "#D97706"
+      },
+      {
+        "name": "badge_destructive",
+        "kind": "solid",
+        "bg": "rgba(239,68,68,0.12)",
+        "on_bg": "#F87171",
+        "on_bg_muted": "#DC2626"
+      }
+    ]
+  },
+  "entry_surfaces": {
+    "/": "Hero split landing & sign-in: Brand statement with Nexora geometric logo + metrics proof left, sleek Clerk/Google sign-in + quick demo switch right",
+    "/onboarding": "Centered step-card container with company creation form, segment selector, and live preview of company workspace setup",
+    "/dashboard": "App shell with dark modular sidebar, top command bar (tenant selector + user menu), and Bento grid KPI summary with interactive modules"
+  },
+  "layout_and_navigation": {
+    "app_shell_structure": {
+      "sidebar": "Fixed 260px wide on desktop (collapsible on tablet/mobile), deep obsidian background (#0B0F19), border-r border-slate-800/80.",
+      "sidebar_groups": [
+        {
+          "group_name": "PRINCIPAL",
+          "items": [
+            {"id": "dashboard", "label": "Visão Geral", "icon": "LayoutDashboard", "path": "/dashboard"},
+            {"id": "clients", "label": "Clientes", "icon": "Users", "path": "/clients"},
+            {"id": "products", "label": "Produtos & Catálogo", "icon": "Package", "path": "/products"},
+            {"id": "sales", "label": "Vendas & Pedidos", "icon": "Receipt", "path": "/sales"}
+          ]
+        },
+        {
+          "group_name": "GESTÃO & CONTROLE",
+          "items": [
+            {"id": "finance", "label": "Financeiro", "icon": "CircleDollarSign", "path": "/finance", "badge": "Em Breve"},
+            {"id": "collections", "label": "Cobranças & Bloqueios", "icon": "ShieldAlert", "path": "/collections", "badge": "Em Breve"},
+            {"id": "team", "label": "Equipe & Permissões", "icon": "UserCheck", "path": "/team"},
+            {"id": "audit", "label": "Trilha de Auditoria", "icon": "History", "path": "/audit"}
+          ]
+        },
+        {
+          "group_name": "SISTEMA",
+          "items": [
+            {"id": "settings", "label": "Configurações", "icon": "Settings2", "path": "/settings"},
+            {"id": "superadmin", "label": "Nexora Admin", "icon": "Crown", "path": "/admin", "badge": "Super"}
+          ]
+        }
+      ],
+      "header_topbar": "Sticky h-16 border-b border-slate-800 bg-[#101827]/80 backdrop-blur-xl px-6 flex items-center justify-between z-40. Contains: Company Switcher Dropdown, Module Status Badge, Global Search Trigger, Integration Quick Status, Notifications popover, and User Profile with Role tag."
+    },
+    "kpi_grid_mode": "Tetris Bento grid with 4 primary metrics cards: Total Vendido (Cyan electric accent), Total Recebido (Emerald green accent), Pendente (Amber alert accent), Em Atraso (Rose destructive accent). Includes trend delta tags (+12% vs mês anterior) and quick filters (Hoje, 7D, 30D, Este Mês, Ano)."
+  },
+  "modules_design_spec": {
+    "dashboard": {
+      "kpis": "4 Bento metric cards with subtle gradient borders and micro sparklines",
+      "quick_actions": "Nova Venda button with instant modal/drawer, Novo Cliente, Novo Produto, Relatório Rápido",
+      "recent_sales_widget": "Interactive data table showing last 5 sales with installment progress pills (e.g. '2/4 pagas')",
+      "integrations_status_card": "WhatsApp, Pix, Mercado Pago, Asaas cards with 'Pendente de configuração' badge and toggle guide"
+    },
+    "clients": {
+      "features": "Search input, status filter (Ativo / Arquivado), tags filter, communication preference selector (WhatsApp, E-mail, SMS, Bloqueio Total de Mensagens)",
+      "drawer_details": "Right sheet drawer opening on client click, showing: Informações Cadastrais, Histórico de Vendas, Débitos Pendentes, Linha do Tempo de Pagamentos, Botão Arquivar/Restaurar",
+      "form_fields": "Nome, Documento (CPF/CNPJ), E-mail, WhatsApp/Telefone, Endereço, Preferência de Comunicação, Limite de Crédito, Observações"
+    },
+    "products": {
+      "features": "Data grid with Cost Price (Preço de Custo), Sale Price (Preço de Venda), Calculated Margin % (Margem de Lucro com badge verde/amarelo), Stock Toggle (Ativar Controle de Estoque sim/não), Estoque Atual e Mínimo",
+      "actions": "Novo Produto dialog, Ajuste Rápido de Estoque, Duplicar, Ativar/Inativar"
+    },
+    "sales_builder": {
+      "flow": "Multi-step or clean split view: 1. Selecionar Cliente -> 2. Adicionar Itens (busca de produtos, quantidade, preço unitário) -> 3. Descontos e Acréscimos -> 4. Forma de Pagamento (Pix, Cartão, Boleto, Dinheiro, A Prazo / Crediário) -> 5. Parcelamento (Nº de parcelas, intervalos, vencimentos automáticos calculados).",
+      "installment_table": "Live recalculating table of installments showing: Parcela nº, Valor da Parcela, Data de Vencimento, Status (Pendente/Pago/Parcial), Ações de Quitação Parcial."
+    },
+    "sale_detail": {
+      "view": "Deep-dive view with client link, itemized invoice breakdown, installment tracker with 'Registrar Pagamento Parcial' modal, Sale Status badge (Aberta, Parcial, Concluída, Cancelada), and full Audit Log of who created/modified/received payments."
+    },
+    "team_and_roles": {
+      "view": "Table of collaborators with Avatar, Nome, E-mail, Papel (Super Admin, Administrador, Gerente de Vendas, Vendedor, Operador Financeiro), Status, Data de Cadastro. Modal to invite/edit member and custom module permissions."
+    },
+    "audit_log": {
+      "view": "Live chronological event feed with filters by Module, User, Action (CREATE, UPDATE, DELETE, PAYMENT_RECEIVED, CANCEL), and timestamp with expandable JSON payload diff."
+    },
+    "settings_and_integrations": {
+      "view": "Module toggles (Controle de Estoque, Vendas Parceladas, Comissões, Notificações WhatsApp), Company Profile, Bloqueio Global de Mensagens / Cobrança, and Integration Cards (Pix Copia e Cola, WhatsApp Gateway, Asaas, Mercado Pago) with 'Pendente de configuração' setup drawers."
+    },
+    "nexora_superadmin": {
+      "view": "Platform-wide management view: Companies list with active plans (Solo, Pro, Enterprise), monthly revenue, active users count, module usage metrics, and plan assignment dialog."
+    }
+  },
+  "visual_enhancers": {
+    "tracing_beam_accent": "1px gradient border on high-priority cards using linear-gradient(135deg, rgba(37,99,235,0.4), rgba(6,182,212,0.2), transparent)",
+    "tactile_micro_details": "Subtle inner shadow shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] on dark panels",
+    "status_pills": "Rounded-full px-2.5 py-0.5 text-xs font-semibold tracking-wide border flex items-center gap-1.5",
+    "glow_effects": "Subtle blur glow on primary metrics: drop-shadow-[0_0_12px_rgba(6,182,212,0.25)]"
+  },
+  "motion": {
+    "transitions": "transition-colors duration-150 ease-out, transition-opacity duration-150 ease-out, transition-transform duration-150 ease-out",
+    "stagger_fade_in": "Standard motion.div with opacity 0 -> 1 and y: 8 -> 0 with staggerChildren: 0.05",
+    "sheet_drawer": "Smooth slide-in-from-right with backdrop blur transition",
+    "reduced_motion": "Respect prefers-reduced-motion: reduce animations to instant opacity transitions"
+  },
+  "accessibility": {
+    "wcag_level": "WCAG AA (APCA high compliance)",
+    "text_contrast_guarantee": "All text on dark backgrounds uses minimum #F8FAFC (15.2:1) or #94A3B8 (7.1:1). High-contrast focus rings (ring-2 ring-cyan-400 ring-offset-2 ring-offset-[#101827]).",
+    "test_attributes": "All buttons, tabs, inputs, filters, action triggers, and badges MUST carry data-testid in kebab-case."
+  },
+  "data_testid_manifest": {
+    "auth": ["login-google-btn", "demo-login-btn", "onboarding-submit-btn"],
+    "nav": ["nav-dashboard", "nav-clients", "nav-products", "nav-sales", "nav-finance", "nav-team", "nav-audit", "nav-settings", "nav-admin"],
+    "kpis": ["kpi-total-vendido", "kpi-total-recebido", "kpi-pendente", "kpi-em-atraso"],
+    "clients": ["btn-new-client", "input-search-clients", "select-filter-status", "client-row-*", "client-drawer-archive-btn"],
+    "products": ["btn-new-product", "input-search-products", "product-row-*", "toggle-stock-control"],
+    "sales": ["btn-new-sale", "select-client-sale", "btn-add-item", "input-discount", "select-payment-method", "btn-submit-sale", "btn-pay-installment-*", "btn-cancel-sale"],
+    "team": ["btn-invite-member", "member-row-*", "select-member-role"],
+    "settings": ["toggle-global-messaging-block", "btn-save-settings", "card-integration-*"]
+  },
+  "instructions_to_main_agent": [
+    "1. Configure frontend/src/index.css to import '@fontsource-variable/sora', '@fontsource-variable/inter', and '@fontsource-variable/jetbrains-mono'. Apply --font-sans, --font-heading, and deep dark theme palette in :root / .dark.",
+    "2. Build modern geometric SVG Nexora Logo with 'N' circuit mark + 'NEXORA' (Sora bold) + 'ONE' badge.",
+    "3. Seed realistic Brazilian Portuguese business data: Clientes (com CPF/CNPJ e WhatsApp formatados), Produtos com custos em R$, margens calculadas e estoque, Vendas com parcelamentos detalhados (Pix, Cartão, Crediário), Histórico de pagamentos parciais, Equipe com cargos e Auditoria completa.",
+    "4. Ensure Clerk Google Sign-In is smoothly integrated or wrapped with instant Demo Login fallback for seamless immediate testing without authentication friction.",
+    "5. Use Shadcn base-nova components (Dialog, Sheet, Select, DropdownMenu, Tabs, Table, Badge, Button, Input, Sonner) with dark theme overrides.",
+    "6. Make sure all interactive controls and data cards include appropriate data-testid attributes for automated testing."
+  ]
+}
