@@ -1,11 +1,13 @@
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowRight, CalendarClock, Package, Plus, TrendingUp, UserPlus } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { RichText } from "@/pages/Ai";
+import { AlertTriangle, ArrowRight, CalendarClock, Loader2, Package, Plus, RefreshCw, Sparkles, TrendingUp, UserPlus } from "lucide-react";
 import { Empty, PageHeader, Panel, Pill } from "@/components/common/ui-kit";
-import { buttonVariants } from "@/components/ui/button";
-import { ApiError, apiGet } from "@/lib/api";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ApiError, apiGet, apiPost, errorMessage } from "@/lib/api";
 import { SALE_STATUS, fmtDate, money } from "@/lib/format";
-import type { Dashboard as DashboardData, Integration } from "@/lib/types";
+import type { DailySummary, Dashboard as DashboardData, Integration } from "@/lib/types";
 import { useCtx, useMe } from "@/hooks/useCtx";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +29,10 @@ export default function Dashboard() {
   const dash = useQuery({ queryKey: ["dashboard"], queryFn: () => apiGet<DashboardData>("/dashboard"), enabled });
   const integ = useQuery({ queryKey: ["integrations"], queryFn: () => apiGet<Integration[]>("/integrations"), enabled: Boolean(ctx.data) });
   const d = dash.data && !dash.isError ? dash.data : null;
+  const qc = useQueryClient();
+  const aiOn = ctx.can("ai.assistant") && ctx.moduleOn("ai");
+  const daily = useQuery({ queryKey: ["daily-summary"], queryFn: () => apiGet<DailySummary | null>("/ai/daily-summary"), enabled: aiOn });
+  const genDaily = useMutation({ mutationFn: () => apiPost<DailySummary>("/ai/daily-summary/generate"), onSuccess: () => void qc.invalidateQueries({ queryKey: ["daily-summary"] }), onError: (e) => toast.error(errorMessage(e)) });
 
   const noCompany = me.data?.companies.length === 0 || (ctx.error instanceof ApiError && ctx.error.status === 409);
   if (noCompany && me.data?.user.platform_admin) {
@@ -54,6 +60,22 @@ export default function Dashboard() {
           </>
         }
       />
+
+      {aiOn && (
+        <Panel className="relative mb-6 overflow-hidden p-5" testId="daily-summary-card">
+          <div className="nx-beam pointer-events-none absolute inset-0 opacity-30" />
+          <div className="relative flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 font-heading font-semibold text-white"><Sparkles className="size-4 text-cyan-300" /> Resumo do dia (IA)</p>
+            <div className="flex items-center gap-2">
+              {daily.data && <span className="text-xs text-slate-500">{daily.data.source === "cron" ? "gerado às 7h" : "gerado manualmente"} · {fmtDate(daily.data.date)}</span>}
+              <Button size="sm" variant="outline" data-testid="daily-summary-generate-btn" disabled={genDaily.isPending} onClick={() => genDaily.mutate()}>{genDaily.isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {daily.data ? "Atualizar" : "Gerar agora"}</Button>
+            </div>
+          </div>
+          <div className="relative mt-3 text-sm leading-relaxed text-slate-300" data-testid="daily-summary-text">
+            {daily.data ? <RichText text={daily.data.text} /> : <p className="text-slate-500">O resumo é gerado automaticamente todas as manhãs às 7h com vendas de ontem, vencimentos do dia e quem cobrar.</p>}
+          </div>
+        </Panel>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi big testId="kpi-total-vendido" label="Total vendido (faturamento)" value={money(d?.total_sold)} hint={`${d?.sales_count ?? 0} venda(s) não canceladas`} accent="bg-gradient-to-r from-blue-500 to-cyan-400" />

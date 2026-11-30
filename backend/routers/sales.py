@@ -129,6 +129,11 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
         raise HTTPException(status_code=403, detail=f"Desconto acima do seu limite autorizado ({limit_pct}%)")
     total = money(subtotal - discount)
     sale_date = _valid_date(body.date, "date") if body.date else today_iso()
+    branch = None
+    if body.branch_id:
+        branch = await db.branches.find_one({"id": body.branch_id, "company_id": cid, "active": True}, {"_id": 0})
+        if not branch or not module_enabled(ctx["company"], "branches"):
+            raise HTTPException(status_code=404, detail="Filial/departamento não encontrado ou inativo")
 
     if body.payment_type == "cash":
         plan = [{"amount": total, "due_date": sale_date}]
@@ -151,7 +156,8 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
         "cost_total": money(sum(i["unit_cost"] * i["quantity"] for i in items)),
         "payment_method": body.payment_method, "payment_type": body.payment_type,
         "installments": installments, "paid_total": 0.0, "balance": total, "status": "open",
-        "comm_mode": body.comm_mode, "notes": body.notes, "seller_id": ctx["user"]["user_id"],
+        "comm_mode": body.comm_mode, "notes": body.notes,
+        "branch_id": branch["id"] if branch else None, "branch_name": branch["name"] if branch else None, "seller_id": ctx["user"]["user_id"],
         "seller_name": ctx["user"].get("name") or ctx["user"].get("email"),
         "created_at": now_iso(),
     }
@@ -171,7 +177,8 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
         for it in items:
             p = products[it["product_id"]]
             if p.get("track_stock"):
-                await record_movement(ctx, p, -it["quantity"], "sale", f"Venda #{sale['number']}", sale["id"])
+                stock_branch = branch["id"] if branch and branch["kind"] == "branch" else None
+                await record_movement(ctx, p, -it["quantity"], "sale", f"Venda #{sale['number']}", sale["id"], stock_branch)
 
     if body.payment_type == "cash" and body.paid_now:
         await _apply_payment(ctx, sale, PaymentIn(installment_id=installments[0]["id"], amount=total,
@@ -281,7 +288,7 @@ async def cancel_sale(sale_id: str, body: SaleCancel, ctx: dict = Depends(requir
     for mv in moved:
         p = await db.products.find_one({"id": mv["product_id"], "company_id": cid}, {"_id": 0})
         if p:
-            await record_movement(ctx, p, -mv["quantity"], "sale_cancel", f"Cancelamento da venda #{sale['number']}", sale_id)
+            await record_movement(ctx, p, -mv["quantity"], "sale_cancel", f"Cancelamento da venda #{sale['number']}", sale_id, mv.get("branch_id"))
     return present_sale(await _get(ctx, sale_id))
 
 

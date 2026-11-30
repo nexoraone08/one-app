@@ -31,6 +31,9 @@ class OwnerSettingsUpdate(BaseModel):
     collection_window_start: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     collection_window_end: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     skip_sundays_holidays: Optional[bool] = None
+    catalog_enabled: Optional[bool] = None
+    catalog_slug: Optional[str] = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{2,39}$")
+    catalog_whatsapp: Optional[str] = Field(default=None, max_length=30)
 
 
 class ClientIn(BaseModel):
@@ -65,12 +68,14 @@ class ProductIn(BaseModel):
     track_stock: bool = False
     min_stock: float = Field(default=0, ge=0)
     active: bool = True
+    in_catalog: bool = True
 
 
 class StockMoveIn(BaseModel):
     type: Literal["in", "out", "adjust"]
     quantity: float = Field(gt=0)
     reason: Optional[str] = Field(default=None, max_length=300)
+    branch_id: Optional[str] = None
 
 
 class SaleItemIn(BaseModel):
@@ -94,6 +99,7 @@ class SaleCreate(BaseModel):
     installments: Optional[list[InstallmentIn]] = None
     paid_now: bool = False  # for cash sales: register the full payment immediately
     comm_mode: Optional[CommMode] = None
+    branch_id: Optional[str] = None
     notes: Optional[str] = Field(default=None, max_length=2000)
     idempotency_key: Optional[str] = Field(default=None, max_length=80)
 
@@ -187,3 +193,11 @@ class CollectionRuleUpdate(BaseModel):
     tolerance_days: Optional[int] = Field(default=None, ge=0, le=60)
     template: Optional[str] = Field(default=None, max_length=1000)
     status: Optional[Literal["active", "paused", "cancelled"]] = None
+
+
+class BranchIn(BaseModel):
+    name: str = Field(min_length=2, max_length=80)
+    kind: Literal["branch", "department"] = "branch"
+    parent_id: Optional[str] = None
+    address: Optional[str] = Field(default=None, max_length=300)
+    active: bool = True

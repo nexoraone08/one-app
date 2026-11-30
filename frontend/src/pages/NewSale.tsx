@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { apiGet, apiPost, errorMessage } from "@/lib/api";
 import { COMM_LABELS, PAYMENT_LABELS, addDays, addMonths, money, newKey, splitAmount } from "@/lib/format";
-import type { Client, CommMode, PaymentType, Product, Sale, SaleCreate } from "@/lib/types";
+import type { Branch, Client, CommMode, PaymentType, Product, Sale, SaleCreate } from "@/lib/types";
 import { useCtx } from "@/hooks/useCtx";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +42,8 @@ export default function NewSale() {
   const [custom, setCustom] = useState<Inst[] | null>(null);
   const [comm, setComm] = useState<"" | CommMode>("");
   const [notes, setNotes] = useState("");
+  const [branchId, setBranchId] = useState("");
+  const branches = useQuery({ queryKey: ["branches"], queryFn: () => apiGet<Branch[]>("/branches"), enabled: ctx.moduleOn("branches") });
 
   const pmap = useMemo(() => new Map((products.data ?? []).map((p) => [p.id, p])), [products.data]);
   const subtotal = lines.reduce((s, l) => s + Math.round(l.unit_price * l.quantity * 100) / 100, 0);
@@ -91,7 +93,7 @@ export default function NewSale() {
       client_id: clientId, date, discount, payment_method: method, payment_type: ptype,
       items: lines.map((l) => ({ product_id: l.product_id, quantity: l.quantity, unit_price: l.unit_price })),
       installments: ptype === "cash" ? null : installments, paid_now: ptype === "cash" && paidNow,
-      comm_mode: comm || null, notes: notes || null, idempotency_key: idemKey,
+      comm_mode: comm || null, notes: notes || null, idempotency_key: idemKey, branch_id: branchId || null,
     });
   };
 
@@ -117,6 +119,16 @@ export default function NewSale() {
                 {clients.data?.map((c) => <option key={c.id} value={c.id}>{c.name}{c.balance > 0 ? ` · deve ${money(c.balance)}` : ""}</option>)}
               </select>
             </Field>
+            {ctx.moduleOn("branches") && (branches.data?.length ?? 0) > 0 && (
+              <div className="sm:col-span-2">
+                <Field label="Filial / departamento" hint="Itens com estoque saem do estoque da filial escolhida">
+                  <select data-testid="select-sale-branch" className={nativeSelect} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+                    <option value="">Sem unidade (estoque geral)</option>
+                    {branches.data?.filter((b) => b.active).map((b) => <option key={b.id} value={b.id}>{b.kind === "branch" ? "Filial" : "Depto."} · {b.name}</option>)}
+                  </select>
+                </Field>
+              </div>
+            )}
             <Field label="Data da venda"><Input data-testid="input-sale-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
           </Panel>
 

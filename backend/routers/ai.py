@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from lib import ai, ai_admin
+from lib.catalog import COMM_MODES
 from lib.audit import audit
 from lib.db import db
 from lib.tenancy import get_ctx, require_perm
@@ -135,3 +136,73 @@ async def undo(command_id: str, ctx: dict = Depends(require_perm("ai.admin"))):
 
 
 _ = get_ctx
+
+
+# ---- Daily summary ("Resumo diário IA") -------------------------------------------------
+DAILY_SYSTEM = """Você escreve o resumo matinal da empresa "{empresa}" para o dono, em português do Brasil.
+Use SOMENTE os dados JSON abaixo. Estrutura curta: 1) Ontem (vendas e recebimentos), 2) Vence hoje,
+3) Quem cobrar (priorize maior valor em atraso; respeite: clientes com comunicação "Não enviar mensagens" NÃO devem ser contatados — diga isso),
+4) Uma sugestão prática. Valores em R$ 1.234,56. Se não houver dados, diga isso. Não invente nada. DADOS:
+{dados}"""
+
+
+async def _daily_data(company: dict) -> dict:
+    from datetime import date as _date, timedelta as _td
+    from lib.dates import today_iso as _today
+    cid, today = company["id"], _today()
+    yday = (_date.fromisoformat(today) - _td(days=1)).isoformat()
+    ys = await db.sales.find({"company_id": cid, "status": {"$ne": "cancelled"}, "date": yday}, {"_id": 0, "total": 1, "client_name": 1}).to_list(5000)
+    yp = await db.payments.find({"company_id": cid, "status": "confirmed", "paid_at": yday}, {"_id": 0, "amount": 1}).to_list(5000)
+    due = await db.sales.aggregate([
+        {"$match": {"company_id": cid, "status": {"$in": ["open", "partial"]}}}, {"$unwind": "$installments"},
+        {"$match": {"installments.remaining": {"$gt": 0.005}, "installments.due_date": {"$lte": today}}},
+        {"$group": {"_id": "$client_id", "cliente": {"$first": "$client_name"}, "vence_hoje": {"$sum": {"$cond": [{"$eq": ["$installments.due_date", today]}, "$installments.remaining", 0]}},
+                    "em_atraso": {"$sum": {"$cond": [{"$lt": ["$installments.due_date", today]}, "$installments.remaining", 0]}}}},
+        {"$sort": {"em_atraso": -1}}, {"$limit": 10},
+    ]).to_list(10)
+    modes = {c["id"]: c.get("comm_mode") for c in await db.clients.find({"company_id": cid, "id": {"$in": [d["_id"] for d in due]}}, {"_id": 0, "id": 1, "comm_mode": 1}).to_list(10)}
+    queue = await db.collection_messages.count_documents({"company_id": cid, "status": "queued_manual"})
+    return {"hoje": today, "ontem": {"data": yday, "vendas": len(ys), "faturamento": round(sum(s["total"] for s in ys), 2),
+                                     "recebido": round(sum(p["amount"] for p in yp), 2)},
+            "clientes_para_cobrar": [{"cliente": d["cliente"], "vence_hoje": round(d["vence_hoje"], 2), "em_atraso": round(d["em_atraso"], 2),
+                                      "comunicacao": COMM_MODES.get(modes.get(d["_id"]) or "manual")} for d in due],
+            "mensagens_na_fila_de_cobranca": queue,
+            "bloqueio_geral_ativo": bool((company.get("settings") or {}).get("messaging_block"))}
+
+
+async def generate_daily(company: dict, source: str) -> dict:
+    from lib.dates import today_iso as _today
+    data = await _daily_data(company)
+    text = await ai.complete(DAILY_SYSTEM.format(empresa=company["name"], dados=json.dumps(data, ensure_ascii=False)), f"daily-{company['id']}-{new_id()}", "Escreva o resumo de hoje.")
+    doc = {"company_id": company["id"], "date": _today(), "text": text, "data": data, "source": source, "generated_at": now_iso()}
+    await db.daily_summaries.update_one({"company_id": company["id"], "date": doc["date"]}, {"$set": doc}, upsert=True)
+    return doc
+
+
+@router.get("/daily-summary")
+async def daily_summary(ctx: dict = Depends(require_perm("ai.assistant"))):
+    from lib.dates import today_iso as _today
+    return await db.daily_summaries.find_one({"company_id": ctx["company_id"], "date": _today()}, {"_id": 0})
+
+
+@router.post("/daily-summary/generate")
+async def daily_generate(ctx: dict = Depends(require_perm("ai.assistant"))):
+    await ai.consume_quota(ctx, "daily")
+    return {k: v for k, v in (await generate_daily(ctx["company"], "manual")).items() if k != "_id"}
+
+
+async def daily_all() -> None:
+    from lib.dates import today_iso as _today
+    month = _today()[:7]
+    for company in await db.companies.find({"status": "active", "modules.ai": True}, {"_id": 0}).to_list(10000):
+        if await db.daily_summaries.find_one({"company_id": company["id"], "date": _today()}):
+            continue  # idempotent per company/day
+        plan = await db.plans.find_one({"id": (company.get("subscription") or {}).get("plan_id")}, {"_id": 0}) or {}
+        used = await db.ai_usage.count_documents({"company_id": company["id"], "month": month})
+        if used >= (plan.get("limits") or {}).get("ai_requests_month", 0):
+            continue
+        try:
+            await generate_daily(company, "cron")
+            await db.ai_usage.insert_one({"id": new_id(), "company_id": company["id"], "user_id": None, "kind": "daily", "month": month, "created_at": now_iso()})
+        except Exception:  # one failing company never blocks the others
+            continue

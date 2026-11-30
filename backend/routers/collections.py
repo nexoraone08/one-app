@@ -178,6 +178,37 @@ async def calendar(month: str, ctx: dict = Depends(require_perm("collections.vie
     return {"month": month, "days": [{"date": k, **v} for k, v in days.items()], "paused": paused}
 
 
+async def _cron_guard(request: Request, name: str) -> bool:
+    """Bearer check + run-id dedup. Returns False when this run was already handled."""
+    secret = os.environ.get("WEBHOOK_CRON_SECRET", "")
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else ""
+    if not secret or not token or not hmac.compare_digest(token, secret):
+        raise HTTPException(status_code=401, detail="unauthorized")
+    run_id = request.headers.get("x-webhook-id")
+    if not run_id:
+        try:
+            run_id = (await request.json()).get("run_id")
+        except Exception:
+            raise HTTPException(status_code=400, detail="invalid body")
+    if run_id:
+        try:
+            await db.cron_runs.insert_one({"_id": f"{name}:{run_id}", "at": now_iso()})
+        except Exception:
+            return False
+    return True
+
+
+@router.post("/cron/daily-summary")
+async def cron_daily(request: Request, background: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    if not await _cron_guard(request, "daily"):
+        return {"ok": True, "duplicate": True}
+    from routers.ai import daily_all  # noqa: PLC0415
+    background.add_task(daily_all)
+    return {"ok": True}
+
+
 @router.post("/cron/collections")
 async def cron_collections(request: Request, background: BackgroundTasks):
     # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.

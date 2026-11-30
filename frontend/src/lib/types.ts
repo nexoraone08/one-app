@@ -38,6 +38,7 @@ export interface CompanySettings {
   messaging_block: boolean; default_comm_mode: CommMode;
   stock_auto_deduct: boolean; allow_negative_stock: boolean;
   collection_window_start: string; collection_window_end: string; skip_sundays_holidays: boolean;
+  catalog_enabled: boolean; catalog_slug: string | null; catalog_whatsapp: string | null;
 }
 export interface Context {
   company: { id: string; name: string; document: string | null; segment: string | null; phone: string | null; created_at: string };
@@ -71,10 +72,10 @@ export interface AuditEntry {
 export interface ProductIn {
   name: string; code?: string | null; category?: string | null; description?: string | null;
   image_url?: string | null; cost: number; price: number; unit: string; track_stock: boolean;
-  min_stock: number; active: boolean;
+  min_stock: number; active: boolean; in_catalog: boolean;
 }
 export interface Product extends ProductIn {
-  id: string; company_id: string; stock_qty: number; margin_pct: number; low_stock: boolean; created_at: string;
+  id: string; company_id: string; stock_qty: number; stock_by_branch?: Record<string, number>; margin_pct: number; low_stock: boolean; created_at: string;
 }
 export interface StockMovement {
   id: string; product_id: string; product_name: string; type: string; quantity: number;
@@ -96,7 +97,7 @@ export interface Sale {
   paid_total: number; balance: number; status: SaleStatus; display_status: SaleStatus | "overdue";
   is_overdue: boolean; paid_count: number; comm_mode: CommMode | null; notes: string | null;
   seller_id: string; seller_name: string | null; created_at: string;
-  cancel_reason?: string; cancelled_at?: string;
+  cancel_reason?: string; cancelled_at?: string; branch_id?: string | null; branch_name?: string | null;
 }
 export interface Payment {
   id: string; sale_id: string; sale_number: number; installment_id: string; installment_number: number;
@@ -111,7 +112,7 @@ export interface SaleCreate {
   items: { product_id: string; quantity: number; unit_price?: number | null }[];
   discount: number; payment_method: string; payment_type: PaymentType;
   installments?: { amount: number; due_date: string }[] | null;
-  paid_now: boolean; comm_mode?: CommMode | null; notes?: string | null; idempotency_key?: string | null;
+  paid_now: boolean; comm_mode?: CommMode | null; branch_id?: string | null; notes?: string | null; idempotency_key?: string | null;
 }
 export interface PaymentIn {
   installment_id: string; amount: number; method: string; paid_at?: string | null;
@@ -224,3 +225,21 @@ export interface AiCommand {
   title: string; before?: unknown; after?: unknown; critical?: boolean; reversible?: boolean; note?: string;
   result?: { confirmado: string }; error?: string | null; undone?: boolean; user_name: string; created_at: string; executed_at?: string;
 }
+
+// ---- Branches (routers/branches.py, model BranchIn) ----
+export interface BranchIn { name: string; kind: "branch" | "department"; parent_id?: string | null; address?: string | null; active: boolean }
+export interface Branch extends BranchIn { id: string; company_id: string; created_at: string }
+export interface BranchReportRow { branch_id: string | null; name: string; kind: "branch" | "department" | "none"; active: boolean; sales: number; billed: number; received: number; pending: number; gross_profit: number }
+export interface BranchReport { rows: BranchReportRow[]; consolidated: { billed: number; received: number; pending: number; gross_profit: number; sales: number } }
+
+// ---- Public surfaces (routers/public.py) ----
+export interface CatalogProduct { id: string; name: string; code: string | null; category: string | null; description: string | null; image_url: string | null; price: number; unit: string; availability: "available" | "on_order" }
+export interface PublicCatalog { company: string; whatsapp: string | null; products: CatalogProduct[] }
+export interface PortalLink { token: string; path: string; expires_at: string }
+export interface PortalLinkStatus { active: boolean; expires_at: string | null; created_at: string | null }
+export interface PortalData {
+  company: { name: string; document: string | null; phone: string | null; whatsapp: string | null }; client: string;
+  balance: number; total_bought: number; sales: Sale[]; expires_at: string;
+  payments: { id: string; sale_id: string; sale_number: number; installment_number: number; amount: number; method: string; paid_at: string }[];
+}
+export interface DailySummary { company_id: string; date: string; text: string; source: "cron" | "manual"; generated_at: string }

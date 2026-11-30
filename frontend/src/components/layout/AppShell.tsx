@@ -30,6 +30,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { id: "finance", label: "Financeiro", icon: CircleDollarSign, to: "/app/finance", perm: "finance.view", module: "finance" },
     { id: "collections", label: "Cobranças & Bloqueios", icon: ShieldAlert, to: "/app/collections", perm: "collections.view", module: "collections" },
     { id: "ai", label: "Assistentes de IA", icon: Bot, to: "/app/ai", perm: "ai.assistant", module: "ai" },
+    { id: "branches", label: "Filiais & Departamentos", icon: Building2, to: "/app/branches", perm: "finance.view", module: "branches" },
     { id: "team", label: "Equipe & Permissões", icon: UserCheck, to: "/app/team", perm: "team.view" },
     { id: "audit", label: "Trilha de auditoria", icon: History, to: "/app/audit", perm: "audit.view" },
   ] },

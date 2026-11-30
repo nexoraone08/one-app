@@ -74,6 +74,24 @@ export default function Settings() {
             </Panel>
           )}
 
+          {d && (
+            <Panel className="space-y-3 p-5" testId="catalog-settings-card">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="font-heading font-semibold text-white">Catálogo público</p><p className="text-xs text-slate-500">Link aberto para clientes verem produtos e pedirem pelo WhatsApp. Custos nunca aparecem.</p></div>
+                <Switch data-testid="toggle-catalog-enabled" checked={d.settings.catalog_enabled} disabled={!isOwner || owner.isPending} onCheckedChange={(v: boolean) => owner.mutate({ catalog_enabled: v })} />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Endereço (slug)" hint="letras minúsculas, números e hífen"><Input data-testid="input-catalog-slug" disabled={!isOwner} defaultValue={d.settings.catalog_slug ?? ""} placeholder="minha-loja"
+                  onBlur={(e) => { const v = e.target.value.trim().toLowerCase(); if (v && v !== d.settings.catalog_slug) owner.mutate({ catalog_slug: v }); }} /></Field>
+                <Field label="WhatsApp para pedidos"><Input data-testid="input-catalog-whatsapp" disabled={!isOwner} defaultValue={d.settings.catalog_whatsapp ?? ""} placeholder="(11) 99999-0000"
+                  onBlur={(e) => e.target.value !== (d.settings.catalog_whatsapp ?? "") && owner.mutate({ catalog_whatsapp: e.target.value })} /></Field>
+              </div>
+              {d.settings.catalog_enabled && d.settings.catalog_slug && (
+                <a data-testid="catalog-public-link" href={`/c/${d.settings.catalog_slug}`} target="_blank" rel="noreferrer" className="block truncate text-sm text-sky-400 hover:text-sky-300">{window.location.origin}/c/{d.settings.catalog_slug}</a>
+              )}
+            </Panel>
+          )}
+
           <Panel className="space-y-4 p-5">
             <p className="font-heading font-semibold text-white">Dados da empresa</p>
             <div className="grid gap-3 sm:grid-cols-2">

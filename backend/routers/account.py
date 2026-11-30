@@ -18,7 +18,8 @@ router = APIRouter()
 
 SETTINGS_DEFAULTS = {"messaging_block": False, "default_comm_mode": "manual", "stock_auto_deduct": True,
                      "allow_negative_stock": True, "collection_window_start": "08:00",
-                     "collection_window_end": "20:00", "skip_sundays_holidays": True}
+                     "collection_window_end": "20:00", "skip_sundays_holidays": True,
+                     "catalog_enabled": False, "catalog_slug": None, "catalog_whatsapp": None}
 
 
 async def _accept_invites(user: dict) -> None:
@@ -137,11 +138,16 @@ async def owner_settings(body: OwnerSettingsUpdate, ctx: dict = Depends(require_
             before[f"modules.{key}"] = (company.get("modules") or {}).get(key)
             sets[f"modules.{key}"] = on
     for key in ("messaging_block", "default_comm_mode", "stock_auto_deduct", "allow_negative_stock",
-                "collection_window_start", "collection_window_end", "skip_sundays_holidays"):
+                "collection_window_start", "collection_window_end", "skip_sundays_holidays",
+                "catalog_enabled", "catalog_slug", "catalog_whatsapp"):
         val = getattr(body, key)
         if val is not None:
             before[f"settings.{key}"] = (company.get("settings") or {}).get(key)
             sets[f"settings.{key}"] = val
+    if body.catalog_slug and await db.companies.find_one({"settings.catalog_slug": body.catalog_slug, "id": {"$ne": ctx["company_id"]}}):
+        raise HTTPException(status_code=409, detail="Este endereço de catálogo já está em uso")
+    if body.catalog_enabled and not (body.catalog_slug or (company.get("settings") or {}).get("catalog_slug")):
+        raise HTTPException(status_code=422, detail="Defina o endereço (slug) do catálogo antes de publicá-lo")
     if not sets:
         return {"ok": True}
     await db.companies.update_one({"id": ctx["company_id"]}, {"$set": sets})

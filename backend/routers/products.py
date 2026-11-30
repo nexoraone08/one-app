@@ -27,13 +27,14 @@ async def _get(ctx: dict, product_id: str) -> dict:
 
 
 async def record_movement(ctx: dict, product: dict, qty_delta: float, mtype: str, reason: str,
-                          ref: str | None = None) -> None:
-    await db.products.update_one({"id": product["id"], "company_id": ctx["company_id"]}, {"$inc": {"stock_qty": qty_delta}})
+                          ref: str | None = None, branch_id: str | None = None) -> None:
+    inc = {"stock_qty": qty_delta, **({f"stock_by_branch.{branch_id}": qty_delta} if branch_id else {})}
+    await db.products.update_one({"id": product["id"], "company_id": ctx["company_id"]}, {"$inc": inc})
     after = await db.products.find_one({"id": product["id"]}, {"_id": 0, "stock_qty": 1})
     await db.stock_movements.insert_one({
         "id": new_id(), "company_id": ctx["company_id"], "product_id": product["id"], "product_name": product["name"],
         "type": mtype, "quantity": qty_delta, "balance_after": after["stock_qty"] if after else None,
-        "reason": reason, "ref": ref, "actor_id": ctx["user"]["user_id"],
+        "reason": reason, "ref": ref, "branch_id": branch_id, "actor_id": ctx["user"]["user_id"],
         "actor_name": ctx["user"].get("name") or ctx["user"].get("email"), "created_at": now_iso(),
     })
 
@@ -91,10 +92,14 @@ async def move_stock(product_id: str, body: StockMoveIn, ctx: dict = Depends(req
         delta = body.quantity - current
     if current + delta < 0 and not (ctx["company"].get("settings") or {}).get("allow_negative_stock", True):
         raise HTTPException(status_code=400, detail="Estoque insuficiente")
-    await record_movement(ctx, product, delta, body.type, body.reason or "Movimentação manual")
+    if body.branch_id and not await db.branches.find_one({"id": body.branch_id, "company_id": ctx["company_id"], "kind": "branch"}):
+        raise HTTPException(status_code=404, detail="Filial não encontrada")
+    if body.type == "adjust" and body.branch_id:  # adjust counts the branch's own quantity
+        delta = body.quantity - (product.get("stock_by_branch") or {}).get(body.branch_id, 0)
+    await record_movement(ctx, product, delta, body.type, body.reason or "Movimentação manual", branch_id=body.branch_id)
     await audit(ctx, f"stock.{body.type}", "product", product_id, before={"stock_qty": current},
                 after={"stock_qty": current + delta}, summary=f"Estoque de {product['name']}: {current} → {current + delta}")
-    return _present({**product, "stock_qty": current + delta})
+    return _present(await _get(ctx, product_id))
 
 
 @router.get("/products/{product_id}/movements")

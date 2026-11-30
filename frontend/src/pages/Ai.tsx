@@ -23,7 +23,7 @@ const STATUS: Record<string, [string, Tone]> = {
 };
 
 /** Minimal, safe rendering of the model's markdown: **bold** and "- " bullets. */
-function RichText({ text }: { text: string }) {
+export function RichText({ text }: { text: string }) {
   return (
     <div className="space-y-1">
       {text.split("\n").map((line, i) => {

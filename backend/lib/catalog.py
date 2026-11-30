@@ -25,6 +25,7 @@ PERMISSIONS: dict[str, str] = {
     "finance.manage": "Lançar despesas e receitas",
     "collections.view": "Ver cobranças e calendário",
     "collections.manage": "Configurar e enviar cobranças",
+    "branches.manage": "Gerenciar filiais e departamentos",
     "ai.assistant": "Usar o assistente gerencial (IA)",
     "ai.admin": "Usar o administrador inteligente (IA)",
 }
@@ -66,14 +67,14 @@ MODULES: dict[str, dict] = {
     "finance": {"label": "Financeiro", "available": True},
     "collections": {"label": "Cobranças automáticas", "available": True},
     "ai": {"label": "Inteligência artificial", "available": True},
-    "branches": {"label": "Filiais e departamentos", "available": False},
+    "branches": {"label": "Filiais e departamentos", "available": True},
 }
 
 # Permission -> module it belongs to (module must be enabled for the company).
 PERMISSION_MODULE = {
     "stock.manage": "stock", "finance.view": "finance", "finance.manage": "finance",
     "collections.view": "collections", "collections.manage": "collections",
-    "ai.assistant": "ai", "ai.admin": "ai",
+    "ai.assistant": "ai", "ai.admin": "ai", "branches.manage": "branches",
 }
 
 # ---- Plans (seeded with $setOnInsert; prices editable by Nexora admins) ------

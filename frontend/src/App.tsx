@@ -16,6 +16,9 @@ import Audit from "@/pages/Audit";
 import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
 import AiPage from "@/pages/Ai";
+import Branches from "@/pages/Branches";
+import PublicCatalogPage from "@/pages/PublicCatalog";
+import PortalPage from "@/pages/Portal";
 import Finance from "@/pages/Finance";
 import Collections from "@/pages/Collections";
 import AuthLayout from "@/pages/AuthLayout";
@@ -36,6 +39,8 @@ export default function App() {
         <Route path="/" element={<Landing />} />
         <Route path="/sign-in/*" element={<AuthLayout><SignIn routing="path" path="/sign-in" signUpUrl="/sign-up" withSignUp /></AuthLayout>} />
         <Route path="/sign-up/*" element={<AuthLayout><SignUp routing="path" path="/sign-up" signInUrl="/sign-in" /></AuthLayout>} />
+        <Route path="/c/:slug" element={<PublicCatalogPage />} />
+        <Route path="/portal/:token" element={<PortalPage />} />
         <Route path="/onboarding" element={<Protected><Onboarding /></Protected>} />
         <Route path="/app" element={<Protected><AppShell /></Protected>}>
           <Route index element={<Dashboard />} />
@@ -51,6 +56,7 @@ export default function App() {
           <Route path="finance" element={<Finance />} />
           <Route path="collections" element={<Collections />} />
           <Route path="ai" element={<AiPage />} />
+          <Route path="branches" element={<Branches />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

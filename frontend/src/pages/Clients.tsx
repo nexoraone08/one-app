@@ -10,9 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
-import { apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/lib/api";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut, errorMessage } from "@/lib/api";
 import { COMM_LABELS, SALE_STATUS, fmtDate, fmtDateTime, money, waLink } from "@/lib/format";
-import type { Client, ClientDetail, ClientIn, CommMode } from "@/lib/types";
+import type { Client, ClientDetail, ClientIn, CommMode, PortalLink, PortalLinkStatus } from "@/lib/types";
 import { useCtx } from "@/hooks/useCtx";
 
 const EMPTY: ClientIn = { name: "", phone: "", whatsapp: "", email: "", address: "", document: "", notes: "" };
@@ -93,6 +93,18 @@ function ClientDrawer({ id, onClose, onEdit }: { id: string | null; onClose: () 
       URL.revokeObjectURL(url);
     } catch (e) { toast.error(errorMessage(e)); }
   };
+  const portal = useQuery({ queryKey: ["portal", id], queryFn: () => apiGet<PortalLinkStatus>(`/clients/${id}/portal-link`), enabled: Boolean(id) });
+  const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  const makeLink = useMutation({
+    mutationFn: () => apiPost<PortalLink>(`/clients/${id}/portal-link`),
+    onSuccess: (l) => { const url = `${window.location.origin}${l.path}`; setPortalUrl(url); void navigator.clipboard?.writeText(url); toast.success("Link gerado e copiado (o anterior foi revogado)"); void qc.invalidateQueries({ queryKey: ["portal", id] }); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const revokeLink = useMutation({
+    mutationFn: () => apiDelete(`/clients/${id}/portal-link`),
+    onSuccess: () => { setPortalUrl(null); toast.success("Link revogado"); void qc.invalidateQueries({ queryKey: ["portal", id] }); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
   const wa = c ? waLink(c.whatsapp || c.phone, `Olá, ${c.name}! Aqui é da ${ctx.data?.company.name ?? "nossa loja"}. ${c.balance > 0 ? `Consta um saldo em aberto de ${money(c.balance)}. Podemos combinar o pagamento?` : ""}`) : null;
 
   return (
@@ -130,6 +142,17 @@ function ClientDrawer({ id, onClose, onEdit }: { id: string | null; onClose: () 
               {ctx.can("clients.manage") && <Button size="sm" variant="ghost" data-testid="client-drawer-export-btn" onClick={() => void exportData()}><Download className="size-4" /> Dados (LGPD)</Button>}
             </div>
             {wa && <p className="-mt-3 text-xs text-slate-500">O WhatsApp abre com a mensagem preenchida; o envio é feito por você. Integração oficial: pendente de configuração.</p>}
+
+            <Panel className="space-y-2 p-4" testId="client-portal-card">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Área do Cliente</p>
+              <p className="text-xs text-slate-500">{portal.data?.active ? `Link ativo até ${fmtDate(portal.data.expires_at)}. Por segurança, o link só é exibido quando gerado.` : "Gere um link seguro para o cliente consultar compras, parcelas, pagamentos e recibos."}</p>
+              {portalUrl && <p className="break-all rounded bg-[#0B0F19] p-2 font-mono text-xs text-cyan-200" data-testid="client-portal-url">{portalUrl}</p>}
+              <div className="flex flex-wrap gap-2">
+                {ctx.can("clients.manage") && <Button size="sm" variant="outline" data-testid="client-portal-generate-btn" disabled={makeLink.isPending} onClick={() => makeLink.mutate()}>{portal.data?.active ? "Gerar novo link" : "Gerar link"}</Button>}
+                {portalUrl && waLink(c.whatsapp || c.phone, "") && <a data-testid="client-portal-wa-btn" target="_blank" rel="noreferrer" href={waLink(c.whatsapp || c.phone, `Olá, ${c.name}! Acompanhe suas compras e parcelas na ${ctx.data?.company.name ?? "loja"}: ${portalUrl}`) ?? "#"} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-emerald-400/30 px-2.5 text-sm text-emerald-300"><MessageCircle className="size-4" /> Enviar link</a>}
+                {portal.data?.active && ctx.can("clients.manage") && <Button size="sm" variant="ghost" data-testid="client-portal-revoke-btn" onClick={() => revokeLink.mutate()}>Revogar</Button>}
+              </div>
+            </Panel>
 
             <Panel className="p-4">
               <Field label="Preferência de comunicação" hint="Tem prioridade sobre qualquer automação. Toda alteração é registrada.">
