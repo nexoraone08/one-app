@@ -56,10 +56,13 @@ for module in (account, team, clients, products, sales, finance, collections, ai
 
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
 
+_origins = [o.strip() for o in os.environ.get('CORS_ORIGINS', '*').split(',') if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    # The app is served same-origin (/api behind the ingress); credentials are only allowed
+    # for explicitly listed origins, never together with a wildcard.
+    allow_credentials="*" not in _origins,
+    allow_origins=_origins,
     allow_methods=["*"],
     allow_headers=["*"],
 )

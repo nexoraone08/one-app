@@ -18,8 +18,14 @@ from lib.util import new_id, now_iso
 MODEL = os.environ.get("AI_MODEL", "gpt-5.6-terra")
 
 
+AI_UNAVAILABLE = "Serviço de IA indisponível no momento. Tente novamente em instantes."
+
+
 def chat(system: str, session: str) -> LlmChat:
-    return LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=session, system_message=system).with_model("openai", MODEL)
+    key = os.environ.get("EMERGENT_LLM_KEY")
+    if not key:
+        raise HTTPException(status_code=503, detail=AI_UNAVAILABLE)
+    return LlmChat(api_key=key, session_id=session, system_message=system).with_model("openai", MODEL)
 
 
 async def stream(system: str, session: str, text: str):
@@ -31,7 +37,12 @@ async def stream(system: str, session: str, text: str):
 
 
 async def complete(system: str, session: str, text: str) -> str:
-    return "".join([c async for c in stream(system, session, text)])
+    try:
+        return "".join([c async for c in stream(system, session, text)])
+    except HTTPException:
+        raise
+    except Exception:  # upstream model/network failure → clean 503 instead of a 500
+        raise HTTPException(status_code=503, detail=AI_UNAVAILABLE)
 
 
 async def consume_quota(ctx: dict, kind: str) -> None:

@@ -70,6 +70,13 @@ class ProductIn(BaseModel):
     active: bool = True
     in_catalog: bool = True
 
+    @field_validator("image_url", mode="before")
+    @classmethod
+    def _http_image(cls, v):
+        v = (v or "").strip() or None
+        if v and not v.lower().startswith(("https://", "http://")):
+            raise ValueError("A imagem deve ser um link http(s)")
+        return v
 
 class StockMoveIn(BaseModel):
     type: Literal["in", "out", "adjust"]

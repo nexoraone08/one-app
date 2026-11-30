@@ -3,6 +3,7 @@ corrections and dashboard KPIs. Each sale's balance is independent: a payment on
 ever touches the installment (and sale) it was registered against."""
 
 from datetime import date, timedelta
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pymongo import ReturnDocument
@@ -85,7 +86,7 @@ async def list_sales(status: str | None = None, client_id: str | None = None, q:
         if q.strip().lstrip("#").isdigit():
             query["number"] = int(q.strip().lstrip("#"))
         else:
-            query["client_name"] = {"$regex": q.strip(), "$options": "i"}
+            query["client_name"] = {"$regex": re.escape(q.strip()[:100]), "$options": "i"}
     docs = await db.sales.find(query, {"_id": 0}).sort("created_at", -1).to_list(limit)
     return [present_sale(d, today) for d in docs]
 

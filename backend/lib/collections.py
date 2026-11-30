@@ -78,6 +78,20 @@ async def check(company: dict, rule: dict, today: str) -> tuple[str, str | None,
     """Returns (verdict, reason, sale, client). verdict: ok | blocked | stop | wait."""
     sale = await db.sales.find_one({"id": rule["sale_id"], "company_id": company["id"]}, {"_id": 0})
     client = await db.clients.find_one({"id": rule["client_id"], "company_id": company["id"]}, {"_id": 0})
+    return evaluate(company, rule, sale, client, today)
+
+
+async def preload(company_id: str, rules: list[dict]) -> tuple[dict, dict]:
+    """Batch-load the sales and clients of many rules (2 queries instead of 2 per rule)."""
+    sale_ids = list({r["sale_id"] for r in rules})
+    client_ids = list({r["client_id"] for r in rules})
+    sales = {s["id"]: s for s in await db.sales.find({"company_id": company_id, "id": {"$in": sale_ids}}, {"_id": 0}).to_list(len(sale_ids) or 1)}
+    clients = {c["id"]: c for c in await db.clients.find({"company_id": company_id, "id": {"$in": client_ids}}, {"_id": 0}).to_list(len(client_ids) or 1)}
+    return sales, clients
+
+
+def evaluate(company: dict, rule: dict, sale: dict | None, client: dict | None, today: str) -> tuple[str, str | None, dict | None, dict | None]:
+    """Pure version of check() for preloaded sale/client."""
     if not sale or not client:
         return "stop", "Venda ou cliente inexistente", sale, client
     if sale["status"] == "cancelled":

@@ -40,11 +40,12 @@ async def _rule(ctx: dict, rule_id: str) -> dict:
 async def list_rules(ctx: dict = Depends(require_perm("collections.view"))):
     rules = await db.collection_rules.find({"company_id": ctx["company_id"]}, {"_id": 0}).sort("created_at", -1).to_list(5000)
     today = today_iso()
+    sales, clients = await engine.preload(ctx["company_id"], [r for r in rules if r["status"] == "active"])
     out = []
     for r in rules:
         verdict, reason = "ok", None
         if r["status"] == "active":
-            verdict, reason, _, _ = await engine.check(ctx["company"], r, today)
+            verdict, reason, _, _ = engine.evaluate(ctx["company"], r, sales.get(r["sale_id"]), clients.get(r["client_id"]), today)
         out.append({**r, "frequency_label": FREQ_LABEL[r["frequency"]], "current_check": verdict, "current_reason": reason})
     return out
 
@@ -113,15 +114,19 @@ async def messages(status: str | None = None, ctx: dict = Depends(require_perm("
         q["status"] = status
     docs = await db.collection_messages.find(q, {"_id": 0}).sort("created_at", -1).to_list(2000)
     today = today_iso()
-    for m in docs:  # queued text always reflects the CURRENT balance and blocks
-        if m["status"] == "queued_manual":
-            rule = await db.collection_rules.find_one({"id": m["rule_id"]}, {"_id": 0})
-            verdict, reason, sale, client = await engine.check(ctx["company"], rule, today) if rule else ("stop", "Cobrança removida", None, None)
-            if verdict in ("blocked", "stop"):
-                await db.collection_messages.update_one({"id": m["id"]}, {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})
-                m.update(status="blocked" if verdict == "blocked" else "expired", reason=reason)
-            elif sale and client:
-                m["text"] = engine.render(rule, ctx["company"], client, sale, today)
+    queued = [m for m in docs if m["status"] == "queued_manual"]
+    rule_ids = list({m["rule_id"] for m in queued})
+    rules = {r["id"]: r for r in await db.collection_rules.find({"company_id": ctx["company_id"], "id": {"$in": rule_ids}}, {"_id": 0}).to_list(len(rule_ids) or 1)}
+    sales, clients = await engine.preload(ctx["company_id"], list(rules.values()))
+    for m in queued:  # queued text always reflects the CURRENT balance and blocks
+        rule = rules.get(m["rule_id"])
+        verdict, reason, sale, client = (engine.evaluate(ctx["company"], rule, sales.get(rule["sale_id"]), clients.get(rule["client_id"]), today)
+                                         if rule else ("stop", "Cobrança removida", None, None))
+        if verdict in ("blocked", "stop"):
+            await db.collection_messages.update_one({"id": m["id"], "company_id": ctx["company_id"]}, {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})
+            m.update(status="blocked" if verdict == "blocked" else "expired", reason=reason)
+        elif sale and client:
+            m["text"] = engine.render(rule, ctx["company"], client, sale, today)
     return docs
 
 

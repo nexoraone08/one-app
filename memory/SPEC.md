@@ -1,7 +1,7 @@
 # NEXORA ONE — living spec
 
 SaaS multiempresa de gestão (Nexora AI). UI em pt-BR, tema escuro (#101827 / #2563EB / #06B6D4), Sora + Inter.
-Implemented: **Phase 1 (foundation) + Phase 2 (commercial)**. Phases 3–9 are planned (sidebar shows "Em breve" → /app/roadmap/:module, nothing simulated).
+Implemented: Phases 1–5 + 7 (foundation, commercial, finance, collections, AI, branches) + public catalog/cart, client portal, daily AI summary. **Scope frozen by the owner (finalization/stabilization only — no new features).** Modules not built show "Em breve" (nothing simulated).
 
 ## Auth
 - Emergent-managed Clerk, **Google only** (`clerk_init sign_in=["google"]`). Backend verifies Bearer token (`clerk_auth.require_user`).

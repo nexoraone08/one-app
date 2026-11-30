@@ -1,4 +1,5 @@
 import os
+import re
 """/me, company onboarding, company switch, settings, integrations, audit log."""
 
 from datetime import datetime, timedelta, timezone
@@ -170,7 +171,7 @@ async def audit_list(entity: str | None = None, action: str | None = None, entit
     if entity:
         q["entity"] = entity
     if action:
-        q["action"] = {"$regex": f"^{action}"}
+        q["action"] = {"$regex": f"^{re.escape(action[:100])}"}
     if entity_id:
         q["entity_id"] = entity_id
     return await db.audit_logs.find(q, {"_id": 0}).sort("created_at", -1).to_list(limit)

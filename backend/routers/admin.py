@@ -16,7 +16,7 @@ router = APIRouter(prefix="/admin")
 
 @router.get("/overview")
 async def overview(admin: dict = Depends(require_platform_admin)):
-    companies = await db.companies.find({}, {"_id": 0}).to_list(10000)
+    companies = await db.companies.find({}, {"_id": 0, "status": 1, "subscription": 1, "created_at": 1}).to_list(10000)
     plans = {p["id"]: p for p in await db.plans.find({}, {"_id": 0}).to_list(100)}
     states = [subscription_state(c) for c in companies]
     now = datetime.now(timezone.utc)
@@ -44,19 +44,22 @@ async def overview(admin: dict = Depends(require_platform_admin)):
 
 @router.get("/companies")
 async def companies(admin: dict = Depends(require_platform_admin)):
-    docs = await db.companies.find({}, {"_id": 0}).sort("created_at", -1).to_list(10000)
-    out = []
-    for c in docs:
-        owner = await db.users.find_one({"user_id": c.get("owner_id")}, {"_id": 0, "email": 1, "name": 1})
-        out.append({
-            "id": c["id"], "name": c["name"], "segment": c.get("segment"), "status": c.get("status", "active"),
-            "created_at": c.get("created_at"), "owner_email": (owner or {}).get("email"),
-            "subscription": subscription_state(c),
-            "members": await db.memberships.count_documents({"company_id": c["id"], "status": "active"}),
-            "clients": await db.clients.count_documents({"company_id": c["id"]}),
-            "sales": await db.sales.count_documents({"company_id": c["id"]}),
-        })
-    return out
+    docs = await db.companies.find({}, {"_id": 0, "id": 1, "name": 1, "segment": 1, "status": 1, "created_at": 1, "owner_id": 1, "subscription": 1}
+                                   ).sort("created_at", -1).to_list(2000)
+    ids = [c["id"] for c in docs]
+    owners = {u["user_id"]: u for u in await db.users.find({"user_id": {"$in": [c.get("owner_id") for c in docs]}}, {"_id": 0, "user_id": 1, "email": 1}).to_list(len(docs) or 1)}
+
+    async def counts(coll, extra: dict | None = None) -> dict:
+        pipe = [{"$match": {"company_id": {"$in": ids}, **(extra or {})}}, {"$group": {"_id": "$company_id", "n": {"$sum": 1}}}]
+        return {r["_id"]: r["n"] async for r in coll.aggregate(pipe)}
+
+    members, clients_n, sales_n = await counts(db.memberships, {"status": "active"}), await counts(db.clients), await counts(db.sales)
+    return [{
+        "id": c["id"], "name": c["name"], "segment": c.get("segment"), "status": c.get("status", "active"),
+        "created_at": c.get("created_at"), "owner_email": owners.get(c.get("owner_id"), {}).get("email"),
+        "subscription": subscription_state(c),
+        "members": members.get(c["id"], 0), "clients": clients_n.get(c["id"], 0), "sales": sales_n.get(c["id"], 0),
+    } for c in docs]
 
 
 @router.patch("/companies/{company_id}")

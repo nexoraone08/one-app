@@ -187,7 +187,7 @@ async def execute(ctx: dict, p: dict) -> dict:
         return {"confirmado": f"Bloqueio geral {'ATIVO' if c['settings']['messaging_block'] else 'desativado'}"}
     if a == "set_client_comm_mode":
         await clients.set_comm_mode(t["client_id"], ClientCommUpdate(comm_mode=args["mode"], reason="Administrador por IA"), ctx)
-        c = await db.clients.find_one({"id": t["client_id"]}, {"_id": 0, "comm_mode": 1})
+        c = await db.clients.find_one({"id": t["client_id"], "company_id": ctx["company_id"]}, {"_id": 0, "comm_mode": 1})
         return {"confirmado": f"{t['client_name']}: comunicação agora é '{c['comm_mode']}'"}
     if a == "invite_employee":
         m = await team.invite(MemberInvite(email=args["email"], role=args["role"], name=args.get("name")), ctx)
@@ -219,14 +219,14 @@ async def undo(ctx: dict, command_id: str) -> dict:
     a, t, args = cmd["action"], cmd["target"], cmd["args"]
     if a in ("pause_all_collections", "resume_collections"):
         frm, to = ("paused", "active") if a == "pause_all_collections" else ("active", "paused")
-        ids = [r["id"] for r in await db.collection_rules.find({"id": {"$in": t["rule_ids"]}, "status": frm}, {"id": 1}).to_list(5000)]
+        ids = [r["id"] for r in await db.collection_rules.find({"id": {"$in": t["rule_ids"]}, "company_id": ctx["company_id"], "status": frm}, {"id": 1}).to_list(5000)]
         for rid in ids:
             await collections.update_rule(rid, CollectionRuleUpdate(status=to), ctx)
         result = f"{len(ids)} cobrança(s) voltaram para '{to}'"
     elif a in ("set_collection_time", "set_collection_frequency"):
         n = 0
         for rid, prev in cmd["before"].items():
-            r = await db.collection_rules.find_one({"id": rid, "status": {"$in": ["active", "paused"]}})
+            r = await db.collection_rules.find_one({"id": rid, "company_id": ctx["company_id"], "status": {"$in": ["active", "paused"]}})
             if r:
                 await collections.update_rule(rid, CollectionRuleUpdate(**{k: v for k, v in prev.items() if v is not None}), ctx)
                 n += 1
@@ -235,7 +235,9 @@ async def undo(ctx: dict, command_id: str) -> dict:
         await account.owner_settings(OwnerSettingsUpdate(messaging_block=True), ctx)
         result = "Bloqueio geral reativado"
     elif a == "set_client_comm_mode":
-        current = await db.clients.find_one({"id": t["client_id"]}, {"_id": 0, "comm_mode": 1})
+        current = await db.clients.find_one({"id": t["client_id"], "company_id": ctx["company_id"]}, {"_id": 0, "comm_mode": 1})
+        if not current:
+            raise HTTPException(status_code=404, detail="Cliente não encontrado")
         target = cmd["before"]["comm_mode"]
         if RESTRICT[target] < RESTRICT[current["comm_mode"]]:
             raise HTTPException(status_code=403, detail="A reversão não pode restaurar um consentimento retirado")
