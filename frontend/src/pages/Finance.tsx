@@ -140,6 +140,7 @@ export default function Finance() {
             <Stat testId="fin-expenses" label="Despesas pagas" value={r?.expenses_paid ?? 0} tone="text-rose-300" hint={`${money(r?.expenses_pending)} pendente(s) no período`} />
             <Stat testId="fin-cash-net" label="Saldo de caixa do período" value={r?.cash_net ?? 0} tone={(r?.cash_net ?? 0) >= 0 ? "text-white" : "text-rose-300"} hint="Entradas − saídas efetivas" />
             <Stat testId="fin-gross" label="Lucro bruto estimado" value={r?.gross_profit ?? 0} tone="text-white" hint="Faturamento − custo dos produtos" />
+            <Stat testId="fin-recovered" label="Recuperado em cobranças" value={r?.recovered_total ?? 0} tone="text-cyan-300" hint={`${r?.recovered_count ?? 0} venda(s) pagas após cobrança enviada`} />
             <Stat testId="fin-profit" label="Lucro estimado" value={r?.estimated_profit ?? 0} tone={(r?.estimated_profit ?? 0) >= 0 ? "text-violet-300" : "text-rose-300"} hint="Lucro bruto − despesas do período + outras receitas" />
           </div>
           <Panel className="p-5" testId="cashflow-chart">
@@ -157,6 +158,21 @@ export default function Finance() {
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
+          </Panel>
+          <Panel className="p-5" testId="recovered-panel">
+            <p className="font-heading font-semibold text-white">Recuperado após cobranças enviadas</p>
+            <p className="mb-3 text-xs text-slate-500">Pagamentos registrados no período a partir da data da primeira cobrança enviada de cada venda.</p>
+            {!r?.recovered_by_sale.length ? <p className="text-sm text-slate-500">Nenhum valor recuperado no período.</p> : (
+              <ul className="divide-y divide-[#1E2E48] text-sm">
+                {r.recovered_by_sale.map((x) => (
+                  <li key={x.sale_id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-testid={`recovered-row-${x.sale_number}`}>
+                    <Link to={`/app/sales/${x.sale_id}`} className="text-slate-200 hover:text-white">#{x.sale_number} · {x.client_name}</Link>
+                    <span className="text-xs text-slate-500">{x.messages_sent} cobrança(s) enviada(s) desde {fmtDate(x.first_message)} · {x.payments} pagamento(s)</span>
+                    <span className="font-semibold text-cyan-300">{money(x.recovered)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </Panel>
           <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-4">
             {([["Clientes que mais compraram", r?.top_clients.map((c) => [c.name, c.total, `${c.count} venda(s)`])], ["Produtos mais vendidos", r?.top_products.map((p) => [p.name, p.total, `${p.quantity} un`])],

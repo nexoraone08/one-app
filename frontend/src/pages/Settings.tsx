@@ -150,7 +150,7 @@ export default function Settings() {
             <ul className="space-y-3">
               {integ.data?.map((i) => (
                 <li key={i.key} className="rounded-xl border border-[#1E2E48] p-3" data-testid={`card-integration-${i.key}`}>
-                  <div className="flex items-center justify-between gap-2"><p className="text-sm font-medium text-slate-100">{i.name}</p><Pill tone="warning">Pendente de configuração</Pill></div>
+                  <div className="flex items-center justify-between gap-2"><p className="text-sm font-medium text-slate-100">{i.name}</p><Pill tone={i.status === "active" ? "success" : "warning"}>{i.status === "active" ? "Ativa" : "Pendente de configuração"}</Pill></div>
                   <p className="mt-1 text-xs text-slate-500">{i.category} · {i.description}</p>
                 </li>
               ))}

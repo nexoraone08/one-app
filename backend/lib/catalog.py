@@ -25,6 +25,8 @@ PERMISSIONS: dict[str, str] = {
     "finance.manage": "Lançar despesas e receitas",
     "collections.view": "Ver cobranças e calendário",
     "collections.manage": "Configurar e enviar cobranças",
+    "ai.assistant": "Usar o assistente gerencial (IA)",
+    "ai.admin": "Usar o administrador inteligente (IA)",
 }
 
 OWNER_ONLY = {"settings.owner"}
@@ -45,12 +47,12 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "dashboard.view", "clients.view", "clients.manage", "clients.communication",
         "products.view", "products.manage", "stock.manage", "sales.view", "sales.create",
         "sales.edit", "sales.cancel", "payments.register", "team.view", "audit.view",
-        "finance.view", "collections.view", "collections.manage",
+        "finance.view", "collections.view", "collections.manage", "ai.assistant",
     },
     "finance": {
         "dashboard.view", "clients.view", "clients.communication", "sales.view", "sales.edit",
         "payments.register", "payments.reverse", "audit.view",
-        "finance.view", "finance.manage", "collections.view", "collections.manage",
+        "finance.view", "finance.manage", "collections.view", "collections.manage", "ai.assistant",
     },
     "seller": {"dashboard.view", "clients.view", "clients.manage", "products.view", "sales.view", "sales.create"},
     "stock": {"products.view", "products.manage", "stock.manage"},
@@ -63,7 +65,7 @@ MODULES: dict[str, dict] = {
     "stock": {"label": "Controle de estoque", "available": True},
     "finance": {"label": "Financeiro", "available": True},
     "collections": {"label": "Cobranças automáticas", "available": True},
-    "ai": {"label": "Inteligência artificial", "available": False},
+    "ai": {"label": "Inteligência artificial", "available": True},
     "branches": {"label": "Filiais e departamentos", "available": False},
 }
 
@@ -71,6 +73,7 @@ MODULES: dict[str, dict] = {
 PERMISSION_MODULE = {
     "stock.manage": "stock", "finance.view": "finance", "finance.manage": "finance",
     "collections.view": "collections", "collections.manage": "collections",
+    "ai.assistant": "ai", "ai.admin": "ai",
 }
 
 # ---- Plans (seeded with $setOnInsert; prices editable by Nexora admins) ------
@@ -108,7 +111,7 @@ INTEGRATIONS = [
     {"key": "asaas", "name": "Asaas", "category": "Pagamentos",
      "description": "Cobranças, boletos, Pix e conciliação. Requer chave de API da conta Asaas."},
     {"key": "openai", "name": "IA (GPT-5)", "category": "Inteligência artificial",
-     "description": "Assistente gerencial, administrador inteligente e negociação. Prevista para a Fase 5."},
+     "description": "Assistente gerencial e administrador inteligente ativos via chave Emergent LLM. Negociação com clientes depende do WhatsApp oficial."},
 ]
 
 COMM_MODES = {"auto": "Cobrança automática", "manual": "Somente manual", "none": "Não enviar mensagens"}

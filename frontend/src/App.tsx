@@ -15,7 +15,7 @@ import Team from "@/pages/Team";
 import Audit from "@/pages/Audit";
 import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
-import Roadmap from "@/pages/Roadmap";
+import AiPage from "@/pages/Ai";
 import Finance from "@/pages/Finance";
 import Collections from "@/pages/Collections";
 import AuthLayout from "@/pages/AuthLayout";
@@ -50,7 +50,7 @@ export default function App() {
           <Route path="admin" element={<Admin />} />
           <Route path="finance" element={<Finance />} />
           <Route path="collections" element={<Collections />} />
-          <Route path="roadmap/:module" element={<Roadmap />} />
+          <Route path="ai" element={<AiPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

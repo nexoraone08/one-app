@@ -1,3 +1,4 @@
+import os
 """/me, company onboarding, company switch, settings, integrations, audit log."""
 
 from datetime import datetime, timedelta, timezone
@@ -152,8 +153,8 @@ async def owner_settings(body: OwnerSettingsUpdate, ctx: dict = Depends(require_
 
 @router.get("/integrations")
 async def integrations(ctx: dict = Depends(get_ctx)):
-    # No credentials exist for any provider yet: the state is genuinely pending.
-    return [{**i, "status": "pending_config"} for i in INTEGRATIONS]
+    # Only the AI provider is configured (Emergent LLM key); every other provider is genuinely pending.
+    return [{**i, "status": "active" if i["key"] == "openai" and os.environ.get("EMERGENT_LLM_KEY") else "pending_config"} for i in INTEGRATIONS]
 
 
 @router.get("/audit")

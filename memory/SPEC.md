@@ -56,3 +56,12 @@ None. No demo data is created; every record is user-entered.
 - Processing: platform cron `.emergent/crons.yml` every 15 min → POST /api/cron/collections (Bearer WEBHOOK_CRON_SECRET, X-Webhook-Id dedup in cron_runs, background task) + lazy tick on GET /collections/messages.
 - /collections/calendar?month=YYYY-MM: projected slots, messages per day, holidays, paused rules.
 - Perms collections.view / collections.manage; module "collections".
+
+## Phase 5 — IA (lib/ai.py, lib/ai_admin.py, routers/ai.py) — model AI_MODEL=gpt-5.6-terra via EMERGENT_LLM_KEY
+- Module "ai" (plan Profissional/Premium). Perms: ai.assistant (owner/admin/manager/finance), ai.admin (owner/admin only).
+- Assistente gerencial: POST /api/ai/assistant/ask (SSE `data: {delta}` … `{done}`), GET /ai/assistant/history (ai_messages). Backend builds a real-data snapshot (finance.report for week/month/last month, dashboard, top debtors, frequent clients, collections, recovered) → model may ONLY use it. Requires finance.view. Quota: plan.limits.ai_requests_month counted in ai_usage.
+- Administrador inteligente: POST /ai/admin/command → LLM returns {action,args} from a closed list (pause_all_collections, resume_collections, set_collection_time, set_collection_frequency, set_global_block, set_client_comm_mode, invite_employee, change_employee_role, set_module, undo_last; query/clarify/reject). Backend `plan()` checks perms + reads current state (no writes) → ai_commands status pending_confirmation with before/after/critical/reversible.
+  - POST /commands/{id}/confirm: only issuer; critical needs `confirmation` = exact company name; re-plans and 409s if state changed (stale); executes via existing route functions (same validation + audit); stores system-confirmed result. /cancel, /undo.
+  - Undo rules: never lifts the global block, never restores withdrawn consent (comm mode can only become more restrictive), audit is never removed (undo adds an entry). Discounts/interest/debt forgiveness → rejected.
+- Finance report adds recovered_total/recovered_count/recovered_by_sale: payments with paid_at ≥ first sent_manual collection message of that sale.
+- Integrations: "openai" shows status active when EMERGENT_LLM_KEY set; others pending_config. Admin overview counts real ai_usage + sent messages.

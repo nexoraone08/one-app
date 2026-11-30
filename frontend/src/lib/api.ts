@@ -67,6 +67,28 @@ export function errorMessage(err: unknown, fallback = "Não foi possível conclu
   return fallback;
 }
 
+/** POST that consumes a `data: {...}` event stream (AI responses), calling onEvent per event. */
+export async function apiStream(path: string, body: JsonBody, onEvent: (e: { delta?: string; error?: string; done?: boolean }) => void): Promise<void> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = tokenGetter ? await tokenGetter() : null;
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const company = getActiveCompany();
+  if (company) headers["X-Company-Id"] = company;
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers, body: JSON.stringify(body) });
+  if (!res.ok || !res.body) throw new ApiError(res.status, await res.json().catch(() => null));
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const events = buf.split("\n\n");
+    buf = events.pop() ?? "";
+    for (const ev of events) if (ev.startsWith("data: ")) onEvent(JSON.parse(ev.slice(6)));
+  }
+}
+
 export const apiGet = <T>(path: string) => request<T>("GET", path);
 export const apiPost = <T>(path: string, body?: JsonBody) => request<T>("POST", path, body ?? null);
 export const apiPut = <T>(path: string, body?: JsonBody) => request<T>("PUT", path, body ?? null);

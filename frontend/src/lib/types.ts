@@ -145,7 +145,7 @@ export interface MemberUpdate {
   discount_limit_pct?: number | null;
 }
 
-export interface Integration { key: string; name: string; category: string; description: string; status: "pending_config" }
+export interface Integration { key: string; name: string; category: string; description: string; status: "pending_config" | "active" }
 
 export interface Plan {
   id: string; name: string; price: number; sort: number; active: boolean; limits: PlanLimits; modules: string[];
@@ -181,6 +181,8 @@ export interface FinanceReport {
   date_from: string; date_to: string; group: "day" | "month";
   billed: number; discounts: number; sales_count: number; received_sales: number; other_income: number;
   expenses_paid: number; expenses_pending: number; cash_net: number; gross_profit: number; estimated_profit: number;
+  recovered_total: number; recovered_count: number;
+  recovered_by_sale: { sale_id: string; sale_number: number; client_name: string; first_message: string; recovered: number; payments: number; messages_sent: number }[];
   series: ReportPoint[]; expenses_by_category: { category: string; total: number }[];
   top_clients: { name: string; total: number; count: number }[];
   top_products: { name: string; quantity: number; total: number }[];
@@ -213,3 +215,12 @@ export interface CalendarDay {
   messages: CollectionMessage[];
 }
 export interface CollectionCalendar { month: string; days: CalendarDay[]; paused: { rule_id: string; sale_number: number; client_name: string }[] }
+
+// ---- AI (backend/routers/ai.py, models AskIn / ConfirmIn) ----
+export interface AiMessage { id: string; kind: "assistant"; role: "user" | "assistant"; content: string; created_at: string }
+export type AiCommandStatus = "pending_confirmation" | "executing" | "executed" | "failed" | "rejected" | "cancelled" | "stale" | "clarify" | "redirect_assistant";
+export interface AiCommand {
+  id: string; command: string; action: string | null; args: Record<string, unknown>; reply: string; status: AiCommandStatus;
+  title: string; before?: unknown; after?: unknown; critical?: boolean; reversible?: boolean; note?: string;
+  result?: { confirmado: string }; error?: string | null; undone?: boolean; user_name: string; created_at: string; executed_at?: string;
+}

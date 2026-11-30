@@ -184,6 +184,25 @@ async def report(date_from: str, date_to: str, group: str = Query(default="day",
             p = by_product[it["product_id"]]; p["name"] = it["name"]; p["quantity"] += it["quantity"]; p["total"] += it["total"]
     top = lambda d, f: sorted(({**x, f: money(x[f])} for x in d.values()), key=lambda x: -x[f])[:10]  # noqa: E731
 
+    # Recovered: payments received on/after the first collection message sent for that sale.
+    first_sent: dict[str, str] = {}
+    for m in await db.collection_messages.find({"company_id": cid, "status": "sent_manual"}, {"_id": 0, "sale_id": 1, "run_date": 1, "sale_number": 1, "client_name": 1}).to_list(50000):
+        if m["sale_id"] not in first_sent or m["run_date"] < first_sent[m["sale_id"]]:
+            first_sent[m["sale_id"]] = m["run_date"]
+    rec: dict[str, dict] = {}
+    for p in pays:
+        start = first_sent.get(p["sale_id"])
+        if start and p["paid_at"] >= start:
+            r = rec.setdefault(p["sale_id"], {"sale_id": p["sale_id"], "sale_number": p["sale_number"], "client_name": p["client_name"],
+                                              "first_message": start, "recovered": 0.0, "payments": 0})
+            r["recovered"] += p["amount"]; r["payments"] += 1
+    sent_counts = {}
+    if rec:
+        for row in await db.collection_messages.aggregate([{"$match": {"company_id": cid, "status": "sent_manual", "sale_id": {"$in": list(rec)}}},
+                                                           {"$group": {"_id": "$sale_id", "n": {"$sum": 1}}}]).to_list(None):
+            sent_counts[row["_id"]] = row["n"]
+    recovered = sorted(({**r, "recovered": money(r["recovered"]), "messages_sent": sent_counts.get(k, 0)} for k, r in rec.items()), key=lambda x: -x["recovered"])
+
     billed = sum(s["total"] for s in sales)
     discounts = sum(s["discount"] for s in sales)
     cost = sum(s.get("cost_total", 0) for s in sales)
@@ -197,6 +216,8 @@ async def report(date_from: str, date_to: str, group: str = Query(default="day",
         "cash_net": money(received_sales + paid_income - paid_expense),
         "gross_profit": money(billed - cost),
         "estimated_profit": money(billed - cost - expenses_in_period + paid_income),
+        "recovered_total": money(sum(r["recovered"] for r in recovered)), "recovered_count": len(recovered),
+        "recovered_by_sale": recovered,
         "series": points,
         "expenses_by_category": sorted(({"category": k, "total": money(v)} for k, v in by_cat.items()), key=lambda x: -x["total"]),
         "top_clients": top(by_client, "total"), "top_products": top(by_product, "total"), "by_seller": top(by_seller, "total"),

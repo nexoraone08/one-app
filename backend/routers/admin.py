@@ -36,7 +36,8 @@ async def overview(admin: dict = Depends(require_platform_admin)):
         "new_companies_30d": sum(1 for c in companies if c.get("created_at", "") >= month_ago),
         "users_total": await db.users.count_documents({}),
         "sales_total": await db.sales.count_documents({}),
-        "ai_usage_month": 0, "messages_month": 0,  # real counters: no AI/messaging traffic exists yet
+        "ai_usage_month": await db.ai_usage.count_documents({"month": now.strftime("%Y-%m")}),
+        "messages_month": await db.collection_messages.count_documents({"status": "sent_manual", "created_at": {"$gte": now.strftime("%Y-%m")}}),
         "gateway": "pending_config",
     }
 

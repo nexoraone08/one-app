@@ -119,7 +119,7 @@ export default function Dashboard() {
               {integ.data?.map((i) => (
                 <li key={i.key} className="flex items-center justify-between text-sm" data-testid={`integration-status-${i.key}`}>
                   <span className="text-slate-300">{i.name}</span>
-                  <Pill tone="warning">Pendente de configuração</Pill>
+                  <Pill tone={i.status === "active" ? "success" : "warning"}>{i.status === "active" ? "Ativa" : "Pendente de configuração"}</Pill>
                 </li>
               ))}
             </ul>
