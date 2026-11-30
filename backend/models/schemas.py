@@ -28,6 +28,9 @@ class OwnerSettingsUpdate(BaseModel):
     default_comm_mode: Optional[CommMode] = None
     stock_auto_deduct: Optional[bool] = None
     allow_negative_stock: Optional[bool] = None
+    collection_window_start: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    collection_window_end: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    skip_sundays_holidays: Optional[bool] = None
 
 
 class ClientIn(BaseModel):
@@ -145,3 +148,42 @@ class AdminCompanyUpdate(BaseModel):
     subscription_status: Optional[Literal["trialing", "active", "past_due", "cancelled"]] = None
     extend_trial_days: Optional[int] = Field(default=None, ge=1, le=60)
     reason: Optional[str] = Field(default=None, max_length=300)
+
+
+class FinanceEntryIn(BaseModel):
+    type: Literal["expense", "income"]
+    description: str = Field(min_length=2, max_length=200)
+    category: str = Field(default="Outros", max_length=60)
+    amount: float = Field(gt=0)
+    due_date: str
+    paid: bool = False
+    paid_at: Optional[str] = None
+    method: str = "pix"
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class FinanceEntryPay(BaseModel):
+    paid_at: Optional[str] = None
+    method: str = "pix"
+
+
+class CollectionRuleIn(BaseModel):
+    sale_id: str
+    start_date: str
+    send_time: str = Field(default="09:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    frequency: Literal["daily", "every_2", "every_3", "weekly", "custom"] = "every_3"
+    custom_days: Optional[int] = Field(default=None, ge=1, le=60)
+    max_messages: int = Field(default=5, ge=1, le=60)
+    tolerance_days: int = Field(default=0, ge=0, le=60)
+    template: Optional[str] = Field(default=None, max_length=1000)
+
+
+class CollectionRuleUpdate(BaseModel):
+    start_date: Optional[str] = None
+    send_time: Optional[str] = Field(default=None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    frequency: Optional[Literal["daily", "every_2", "every_3", "weekly", "custom"]] = None
+    custom_days: Optional[int] = Field(default=None, ge=1, le=60)
+    max_messages: Optional[int] = Field(default=None, ge=1, le=60)
+    tolerance_days: Optional[int] = Field(default=None, ge=0, le=60)
+    template: Optional[str] = Field(default=None, max_length=1000)
+    status: Optional[Literal["active", "paused", "cancelled"]] = None

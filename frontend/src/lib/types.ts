@@ -37,6 +37,7 @@ export interface Subscription {
 export interface CompanySettings {
   messaging_block: boolean; default_comm_mode: CommMode;
   stock_auto_deduct: boolean; allow_negative_stock: boolean;
+  collection_window_start: string; collection_window_end: string; skip_sundays_holidays: boolean;
 }
 export interface Context {
   company: { id: string; name: string; document: string | null; segment: string | null; phone: string | null; created_at: string };
@@ -160,3 +161,55 @@ export interface AdminCompany {
   created_at: string; owner_email: string | null; subscription: Subscription;
   members: number; clients: number; sales: number;
 }
+
+// ---- Finance (backend/routers/finance.py, models FinanceEntryIn / FinanceEntryPay) ----
+export type EntryType = "expense" | "income";
+export interface FinanceEntryIn {
+  type: EntryType; description: string; category: string; amount: number; due_date: string;
+  paid: boolean; paid_at?: string | null; method: string; notes?: string | null;
+}
+export interface FinanceEntry extends Omit<FinanceEntryIn, "paid"> {
+  id: string; company_id: string; status: "pending" | "paid" | "cancelled";
+  display_status: "pending" | "paid" | "cancelled" | "overdue"; paid_at: string | null; created_at: string;
+}
+export interface Receivable {
+  sale_id: string; number: number; client_id: string; client_name: string; installment_id: string;
+  installment_number: number; due_date: string; amount: number; paid: number; remaining: number; overdue: boolean;
+}
+export interface ReportPoint { period: string; inflow: number; outflow: number; billed: number; net: number; balance: number }
+export interface FinanceReport {
+  date_from: string; date_to: string; group: "day" | "month";
+  billed: number; discounts: number; sales_count: number; received_sales: number; other_income: number;
+  expenses_paid: number; expenses_pending: number; cash_net: number; gross_profit: number; estimated_profit: number;
+  series: ReportPoint[]; expenses_by_category: { category: string; total: number }[];
+  top_clients: { name: string; total: number; count: number }[];
+  top_products: { name: string; quantity: number; total: number }[];
+  by_seller: { name: string; total: number; count: number }[];
+}
+
+// ---- Collections (backend/routers/collections.py, models CollectionRuleIn / Update) ----
+export type Frequency = "daily" | "every_2" | "every_3" | "weekly" | "custom";
+export interface CollectionRuleIn {
+  sale_id: string; start_date: string; send_time: string; frequency: Frequency; custom_days?: number | null;
+  max_messages: number; tolerance_days: number; template?: string | null;
+}
+export interface CollectionRuleUpdate extends Partial<Omit<CollectionRuleIn, "sale_id">> { status?: "active" | "paused" | "cancelled" }
+export interface CollectionRule extends Omit<CollectionRuleIn, "sale_id" | "custom_days" | "template"> {
+  id: string; company_id: string; sale_id: string; sale_number: number; client_id: string; client_name: string;
+  custom_days: number | null; template: string | null;
+  status: "active" | "paused" | "cancelled" | "completed"; stop_reason?: string; next_run_date: string;
+  last_run_date?: string; messages_generated: number; messages_sent: number; frequency_label: string;
+  current_check?: "ok" | "blocked" | "stop" | "wait"; current_reason?: string | null; created_at: string;
+}
+export type MessageStatus = "queued_manual" | "sent_manual" | "dismissed" | "blocked" | "failed" | "expired";
+export interface CollectionMessage {
+  id: string; rule_id: string; sale_id: string; sale_number: number; client_id: string; client_name: string;
+  run_date: string; kind: "collection"; channel: "whatsapp_manual"; status: MessageStatus; reason: string | null;
+  text: string | null; phone: string | null; created_at: string;
+}
+export interface CalendarDay {
+  date: string; holiday: boolean;
+  scheduled: { rule_id: string; sale_id: string; sale_number: number; client_name: string; send_time: string }[];
+  messages: CollectionMessage[];
+}
+export interface CollectionCalendar { month: string; days: CalendarDay[]; paused: { rule_id: string; sale_number: number; client_name: string }[] }

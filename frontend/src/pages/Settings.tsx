@@ -61,6 +61,19 @@ export default function Settings() {
             </Panel>
           )}
 
+          {d && d.modules.collections && (
+            <Panel className="space-y-3 p-5" testId="collection-settings-card">
+              <p className="font-heading font-semibold text-white">Regras de envio das cobranças</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Horário permitido — início"><Input data-testid="input-window-start" type="time" disabled={!isOwner} defaultValue={d.settings.collection_window_start} onBlur={(e) => e.target.value !== d.settings.collection_window_start && owner.mutate({ collection_window_start: e.target.value })} /></Field>
+                <Field label="Horário permitido — fim"><Input data-testid="input-window-end" type="time" disabled={!isOwner} defaultValue={d.settings.collection_window_end} onBlur={(e) => e.target.value !== d.settings.collection_window_end && owner.mutate({ collection_window_end: e.target.value })} /></Field>
+              </div>
+              <label className="flex items-center justify-between gap-2 text-sm text-slate-300">Não enviar em domingos e feriados nacionais (passa para o próximo dia útil)
+                <Switch data-testid="toggle-skip-holidays" checked={d.settings.skip_sundays_holidays} disabled={!isOwner} onCheckedChange={(v: boolean) => owner.mutate({ skip_sundays_holidays: v })} />
+              </label>
+            </Panel>
+          )}
+
           <Panel className="space-y-4 p-5">
             <p className="font-heading font-semibold text-white">Dados da empresa</p>
             <div className="grid gap-3 sm:grid-cols-2">

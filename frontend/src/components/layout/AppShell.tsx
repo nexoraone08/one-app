@@ -27,8 +27,8 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
     { id: "sales", label: "Vendas & Pedidos", icon: Receipt, to: "/app/sales", perm: "sales.view" },
   ] },
   { title: "Gestão & Controle", items: [
-    { id: "finance", label: "Financeiro", icon: CircleDollarSign, to: "/app/roadmap/finance", soon: true },
-    { id: "collections", label: "Cobranças & Bloqueios", icon: ShieldAlert, to: "/app/roadmap/collections", soon: true },
+    { id: "finance", label: "Financeiro", icon: CircleDollarSign, to: "/app/finance", perm: "finance.view", module: "finance" },
+    { id: "collections", label: "Cobranças & Bloqueios", icon: ShieldAlert, to: "/app/collections", perm: "collections.view", module: "collections" },
     { id: "ai", label: "Assistentes de IA", icon: Bot, to: "/app/roadmap/ai", soon: true },
     { id: "team", label: "Equipe & Permissões", icon: UserCheck, to: "/app/team", perm: "team.view" },
     { id: "audit", label: "Trilha de auditoria", icon: History, to: "/app/audit", perm: "audit.view" },
@@ -46,7 +46,7 @@ function SubscriptionBanner() {
   if (s.status === "trialing")
     return (
       <div data-testid="trial-banner" className="border-b border-cyan-400/15 bg-cyan-400/5 px-4 py-2 text-center text-xs text-cyan-100/80">
-        Teste grátis do plano {data.plan.name}: {Math.max(s.trial_days_left ?? 0, 0)} dia(s) restante(s). Nenhuma cobrança automática será feita.
+        Teste grátis do plano {data.plan.name}: {Math.max(s.trial_days_left ?? 0, 0)} dia(s) restante(s). Nenhum valor da assinatura Nexora será cobrado durante o teste.
       </div>
     );
   if (s.status === "trial_expired" || s.status === "past_due")

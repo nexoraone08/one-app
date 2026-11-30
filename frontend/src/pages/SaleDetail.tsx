@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Ban, CalendarClock, FileText, Printer, Undo2, Wallet } from "lucide-react";
+import { ArrowLeft, Ban, BellRing, CalendarClock, FileText, Printer, Undo2, Wallet } from "lucide-react";
 import { Empty, Field, PageHeader, Panel, Pill, nativeSelect } from "@/components/common/ui-kit";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -57,6 +57,9 @@ export default function SaleDetailPage() {
         subtitle={`${s.client_name} · ${fmtDate(s.date)} · vendedor: ${s.seller_name ?? "—"}`}
         actions={<>
           <Pill tone={st.tone} testId="sale-status-badge">{st.label}</Pill>
+          {live && s.balance > 0 && ctx.can("collections.manage") && ctx.moduleOn("collections") && (
+            <Link to={`/app/collections?sale=${s.id}`} data-testid="btn-setup-collection" className={buttonVariants({ variant: "outline" })}><BellRing className="size-4" /> Configurar cobrança</Link>
+          )}
           {live && ctx.can("sales.cancel") && <Button variant="destructive" data-testid="btn-cancel-sale" onClick={() => setModal({ kind: "cancel" })}><Ban className="size-4" /> Cancelar venda</Button>}
         </>} />
 

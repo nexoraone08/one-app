@@ -16,6 +16,8 @@ import Audit from "@/pages/Audit";
 import Settings from "@/pages/Settings";
 import Admin from "@/pages/Admin";
 import Roadmap from "@/pages/Roadmap";
+import Finance from "@/pages/Finance";
+import Collections from "@/pages/Collections";
 import AuthLayout from "@/pages/AuthLayout";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -46,6 +48,8 @@ export default function App() {
           <Route path="audit" element={<Audit />} />
           <Route path="settings" element={<Settings />} />
           <Route path="admin" element={<Admin />} />
+          <Route path="finance" element={<Finance />} />
+          <Route path="collections" element={<Collections />} />
           <Route path="roadmap/:module" element={<Roadmap />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

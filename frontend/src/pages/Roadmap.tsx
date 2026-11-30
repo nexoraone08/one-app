@@ -1,16 +1,8 @@
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Bot, CircleDollarSign, ShieldAlert } from "lucide-react";
+import { ArrowLeft, Bot } from "lucide-react";
 import { PageHeader, Panel, Pill } from "@/components/common/ui-kit";
 
 const INFO: Record<string, { title: string; phase: string; icon: typeof Bot; items: string[] }> = {
-  finance: {
-    title: "Financeiro", phase: "Fase 3", icon: CircleDollarSign,
-    items: ["Contas a receber, recebidas, pendentes e vencidas", "Despesas e receitas avulsas", "Fluxo de caixa e lucro estimado", "Relatórios financeiros por período, cliente, produto e funcionário"],
-  },
-  collections: {
-    title: "Cobranças & Bloqueios", phase: "Fase 4", icon: ShieldAlert,
-    items: ["Cobrança individual por venda: data de início, horário, frequência e limite", "Interrupção automática ao quitar ou cancelar", "Calendário de cobranças: próximas, enviadas, falhas e pausadas", "Respeito absoluto aos modos de comunicação e ao bloqueio geral (já configuráveis hoje)"],
-  },
   ai: {
     title: "Assistentes de IA", phase: "Fase 5", icon: Bot,
     items: ["Assistente gerencial com respostas baseadas em dados reais", "Administrador inteligente com confirmação, auditoria e desfazer", "Negociação de dívidas sem conceder descontos sem autorização", "Modelo previsto: GPT-5"],

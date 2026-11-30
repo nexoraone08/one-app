@@ -15,6 +15,10 @@ from models.schemas import CompanyCreate, CompanyUpdate, OwnerSettingsUpdate
 
 router = APIRouter()
 
+SETTINGS_DEFAULTS = {"messaging_block": False, "default_comm_mode": "manual", "stock_auto_deduct": True,
+                     "allow_negative_stock": True, "collection_window_start": "08:00",
+                     "collection_window_end": "20:00", "skip_sundays_holidays": True}
+
 
 async def _accept_invites(user: dict) -> None:
     if not (user.get("email_verified") and user.get("email")):
@@ -69,9 +73,11 @@ async def create_company(body: CompanyCreate, user: dict = Depends(current_user)
         "id": cid, **body.model_dump(), "status": "active", "owner_id": user["user_id"],
         "subscription": {"plan_id": TRIAL_PLAN, "status": "trialing", "started_at": now.isoformat(),
                          "trial_ends_at": (now + timedelta(days=TRIAL_DAYS)).isoformat()},
-        "modules": {"stock": True, "finance": False, "collections": False, "ai": False, "branches": False},
+        "modules": {"stock": True, "finance": True, "collections": True, "ai": False, "branches": False},
         "settings": {"messaging_block": False, "default_comm_mode": "manual",
-                     "stock_auto_deduct": True, "allow_negative_stock": True},
+                     "stock_auto_deduct": True, "allow_negative_stock": True,
+                     "collection_window_start": "08:00", "collection_window_end": "20:00",
+                     "skip_sundays_holidays": True},
         "created_at": now.isoformat(),
     }
     await db.companies.insert_one(dict(company))
@@ -95,7 +101,7 @@ async def context(ctx: dict = Depends(get_ctx)):
         "role_label": ROLE_LABELS.get(ctx["member"]["role"], ctx["member"]["role"]),
         "permissions": sorted(ctx["perms"]),
         "modules": {k: module_enabled(company, k) for k in MODULES},
-        "settings": company.get("settings", {}),
+        "settings": {**SETTINGS_DEFAULTS, **(company.get("settings") or {})},
         "subscription": subscription_state(company),
         "plan": {"id": plan.get("id"), "name": plan.get("name"), "price": plan.get("price"),
                  "limits": plan.get("limits", {}), "modules": plan.get("modules", [])},
@@ -129,7 +135,8 @@ async def owner_settings(body: OwnerSettingsUpdate, ctx: dict = Depends(require_
                 raise HTTPException(status_code=402, detail=f"{MODULES[key]['label']} não está incluído no seu plano")
             before[f"modules.{key}"] = (company.get("modules") or {}).get(key)
             sets[f"modules.{key}"] = on
-    for key in ("messaging_block", "default_comm_mode", "stock_auto_deduct", "allow_negative_stock"):
+    for key in ("messaging_block", "default_comm_mode", "stock_auto_deduct", "allow_negative_stock",
+                "collection_window_start", "collection_window_end", "skip_sundays_holidays"):
         val = getattr(body, key)
         if val is not None:
             before[f"settings.{key}"] = (company.get("settings") or {}).get(key)

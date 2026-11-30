@@ -10,6 +10,7 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.audit import audit
 from lib.catalog import PAYMENT_METHODS
+from lib.collections import stop_rules_for_sale
 from lib.dates import today_iso
 from lib.db import db
 from lib.tenancy import enforce_limit, module_enabled, require_perm
@@ -221,6 +222,8 @@ async def _apply_payment(ctx: dict, sale: dict, body: PaymentIn) -> dict:
         payment["idempotency_key"] = body.idempotency_key
     await db.payments.insert_one(dict(payment))
     updated = await _refresh_status(cid, sale["id"])
+    if updated["status"] == "paid":
+        await stop_rules_for_sale(cid, sale["id"], "completed", "Dívida quitada")
     await audit(ctx, "payment.registered", "sale", sale["id"],
                 after={"payment_id": payment["id"], "amount": amount, "installment": inst["number"], "method": body.method},
                 summary=f"Pagamento de R$ {amount:.2f} na parcela {inst['number']} da venda #{sale['number']}")
@@ -273,6 +276,7 @@ async def cancel_sale(sale_id: str, body: SaleCancel, ctx: dict = Depends(requir
     await audit(ctx, "sale.cancelled", "sale", sale_id, before={"status": sale["status"], "balance": sale["balance"]},
                 after={"status": "cancelled", "reason": body.reason},
                 summary=f"Venda #{sale['number']} cancelada: {body.reason}")
+    await stop_rules_for_sale(cid, sale_id, "cancelled", "Venda cancelada")
     moved = await db.stock_movements.find({"company_id": cid, "ref": sale_id, "type": "sale"}, {"_id": 0}).to_list(None)
     for mv in moved:
         p = await db.products.find_one({"id": mv["product_id"], "company_id": cid}, {"_id": 0})

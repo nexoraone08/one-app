@@ -21,6 +21,10 @@ PERMISSIONS: dict[str, str] = {
     "audit.view": "Ver trilha de auditoria",
     "settings.manage": "Editar dados da empresa",
     "settings.owner": "Configurações exclusivas do proprietário (módulos, bloqueio geral)",
+    "finance.view": "Ver financeiro e relatórios",
+    "finance.manage": "Lançar despesas e receitas",
+    "collections.view": "Ver cobranças e calendário",
+    "collections.manage": "Configurar e enviar cobranças",
 }
 
 OWNER_ONLY = {"settings.owner"}
@@ -41,10 +45,12 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
         "dashboard.view", "clients.view", "clients.manage", "clients.communication",
         "products.view", "products.manage", "stock.manage", "sales.view", "sales.create",
         "sales.edit", "sales.cancel", "payments.register", "team.view", "audit.view",
+        "finance.view", "collections.view", "collections.manage",
     },
     "finance": {
         "dashboard.view", "clients.view", "clients.communication", "sales.view", "sales.edit",
         "payments.register", "payments.reverse", "audit.view",
+        "finance.view", "finance.manage", "collections.view", "collections.manage",
     },
     "seller": {"dashboard.view", "clients.view", "clients.manage", "products.view", "sales.view", "sales.create"},
     "stock": {"products.view", "products.manage", "stock.manage"},
@@ -55,14 +61,17 @@ ROLE_PERMISSIONS: dict[str, set[str]] = {
 # available=False -> the module is planned for a later phase and cannot be enabled yet.
 MODULES: dict[str, dict] = {
     "stock": {"label": "Controle de estoque", "available": True},
-    "finance": {"label": "Financeiro avançado", "available": False},
-    "collections": {"label": "Cobranças automáticas", "available": False},
+    "finance": {"label": "Financeiro", "available": True},
+    "collections": {"label": "Cobranças automáticas", "available": True},
     "ai": {"label": "Inteligência artificial", "available": False},
     "branches": {"label": "Filiais e departamentos", "available": False},
 }
 
 # Permission -> module it belongs to (module must be enabled for the company).
-PERMISSION_MODULE = {"stock.manage": "stock"}
+PERMISSION_MODULE = {
+    "stock.manage": "stock", "finance.view": "finance", "finance.manage": "finance",
+    "collections.view": "collections", "collections.manage": "collections",
+}
 
 # ---- Plans (seeded with $setOnInsert; prices editable by Nexora admins) ------
 DEFAULT_PLANS = [
@@ -106,3 +115,13 @@ COMM_MODES = {"auto": "Cobrança automática", "manual": "Somente manual", "none
 PAYMENT_METHODS = {"pix": "Pix", "cash": "Dinheiro", "credit_card": "Cartão de crédito",
                    "debit_card": "Cartão de débito", "boleto": "Boleto", "transfer": "Transferência",
                    "store_credit": "Crediário / a prazo", "other": "Outro"}
+
+EXPENSE_CATEGORIES = ["Fornecedores", "Aluguel", "Salários", "Impostos", "Marketing", "Transporte",
+                      "Energia/Água/Internet", "Taxas e tarifas", "Retirada do proprietário", "Outros"]
+INCOME_CATEGORIES = ["Serviços", "Aporte", "Rendimentos", "Reembolso", "Outros"]
+COLLECTION_FREQUENCIES = {"daily": 1, "every_2": 2, "every_3": 3, "weekly": 7}
+DEFAULT_COLLECTION_TEMPLATE = (
+    "Olá, {cliente}! Aqui é da {empresa}. Consta em aberto {valor_vencido} referente à compra #{venda} "
+    "(vencimento {vencimento}). Saldo total da compra: {saldo}. Podemos combinar o pagamento? "
+    "Se já pagou, desconsidere. Para não receber mais lembretes, responda SAIR."
+)

@@ -39,3 +39,20 @@ stock_movements, audit_logs (append-only; scope company|platform), counters.
 
 ## Seed data
 None. No demo data is created; every record is user-entered.
+
+## Phase 3 — Financeiro (routers/finance.py)
+- finance_entries{id,company_id,type expense|income,description,category,amount,due_date,status pending|paid|cancelled,paid_at,method,notes}. No delete: cancel with reason (audited).
+- /api/finance/entries (GET filters type/status incl. overdue/date), POST, PUT, /{id}/pay, /{id}/cancel; /finance/categories.
+- /api/finance/receivables?status=open|overdue|upcoming|received (installments of open/partial sales; received = confirmed payments).
+- /api/finance/report?date_from&date_to&group=day|month: billed (faturamento), received_sales, other_income, expenses_paid/pending, cash_net, gross_profit (billed−cost), estimated_profit (gross − expenses due in period + other income), series (inflow/outflow/balance), top clients/products, by_seller, expenses_by_category.
+- Perms finance.view / finance.manage; module "finance" (new companies on by default; owner toggles in Settings).
+
+## Phase 4 — Cobranças (lib/collections.py engine + routers/collections.py)
+- collection_rules: one active/paused rule per sale {start_date, send_time, frequency daily|every_2|every_3|weekly|custom(custom_days), max_messages, tolerance_days, template, status active|paused|cancelled|completed, next_run_date, messages_generated, messages_sent}.
+- collection_messages: unique (rule_id, run_date) → no duplicates. status queued_manual|sent_manual|dismissed|blocked|failed|expired. channel whatsapp_manual (WhatsApp API pending).
+- Engine order of checks: sale cancelled/paid → stop rule; company messaging_block → blocked; client comm_mode 'none' always wins; else sale.comm_mode or client.comm_mode must be 'auto'; archived client blocked; needs installment due ≤ today − tolerance. Never before start_date; only inside company window (collection_window_start/end); Sundays + BR national holidays (incl. Carnaval, Sexta Santa, Corpus Christi) skipped when skip_sundays_holidays. Missed slots are not replayed. Blocked slot is logged and not retried that day.
+- Queue text re-rendered with CURRENT balance on read; block re-checked when marking sent (409 if blocked).
+- Full payment → rules completed, queued expired. Sale cancel → rules cancelled.
+- Processing: platform cron `.emergent/crons.yml` every 15 min → POST /api/cron/collections (Bearer WEBHOOK_CRON_SECRET, X-Webhook-Id dedup in cron_runs, background task) + lazy tick on GET /collections/messages.
+- /collections/calendar?month=YYYY-MM: projected slots, messages per day, holidays, paused rules.
+- Perms collections.view / collections.manage; module "collections".

@@ -19,7 +19,7 @@ try:  # launched as `backend.server` (the default)
 except ModuleNotFoundError:  # launched from inside backend/ as `server`
     from clerk_auth import clerk_router
 
-from routers import account, admin, clients, products, sales, team  # noqa: E402
+from routers import account, admin, clients, collections, finance, products, sales, team  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ async def root():
     return {"service": "NEXORA ONE", "status": "ok"}
 
 
-for module in (account, team, clients, products, sales, admin):
+for module in (account, team, clients, products, sales, finance, collections, admin):
     api_router.include_router(module.router)
 
 app.include_router(clerk_router)  # /api/clerk/config and /api/__clerk/*
