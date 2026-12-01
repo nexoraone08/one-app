@@ -10,7 +10,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Pill } from "@/components/common/ui-kit";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ApiError, getActiveCompany, setActiveCompany } from "@/lib/api";
 import { endSession } from "@/lib/session";
@@ -153,13 +153,15 @@ export default function AppShell() {
               <ChevronsUpDown className="size-3.5 shrink-0 text-slate-500" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-64">
-              <DropdownMenuLabel>Suas empresas</DropdownMenuLabel>
-              {me.data?.companies.map((c) => (
-                <DropdownMenuItem key={c.id} data-testid={`company-option-${c.id}`} onClick={() => c.id !== ctx.data?.company.id && switchTo(c.id)}>
-                  <span className="flex-1 truncate">{c.name}</span>
-                  {c.id === ctx.data?.company.id && <span className="text-xs text-cyan-300">ativa</span>}
-                </DropdownMenuItem>
-              ))}
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Suas empresas</DropdownMenuLabel>
+                {me.data?.companies.map((c) => (
+                  <DropdownMenuItem key={c.id} data-testid={`company-option-${c.id}`} onClick={() => c.id !== ctx.data?.company.id && switchTo(c.id)}>
+                    <span className="flex-1 truncate">{c.name}</span>
+                    {c.id === ctx.data?.company.id && <span className="text-xs text-cyan-300">ativa</span>}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem data-testid="company-new-btn" onClick={() => window.location.assign("/onboarding?new=1")}>
                 <Plus className="size-4" /> Nova empresa
@@ -176,10 +178,12 @@ export default function AppShell() {
               : <div className="grid size-8 place-items-center rounded-full bg-blue-600 text-xs font-bold">{(me.data?.user.email ?? "?")[0]?.toUpperCase()}</div>}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-60">
-            <DropdownMenuLabel>
-              <p className="truncate font-medium text-slate-100">{me.data?.user.name ?? "Usuário"}</p>
-              <p className="truncate text-xs font-normal text-slate-400">{me.data?.user.email}</p>
-            </DropdownMenuLabel>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>
+                <p className="truncate font-medium text-slate-100">{me.data?.user.name ?? "Usuário"}</p>
+                <p className="truncate text-xs font-normal text-slate-400">{me.data?.user.email}</p>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem data-testid="sign-out-btn" variant="destructive" onClick={() => void endSession(() => signOut())}>
               <LogOut className="size-4" /> Sair
