@@ -86,3 +86,19 @@ android-sdk/
 
 # overlay black-box crash/user-report dumps — session data, never history
 **/.emergent/recordings/
+
+# Sensitive environment files
+.env
+.env.*
+!.env.example
+**/.env
+!**/.env.example
+
+# Logs and temporary Emergent artifacts
+*.log
+.emergent/audit/
+.emergent/testing/
+.emergent/markers/
+.emergent/cron/
+.emergent/stripped_env_names
+ONE-projeto.zip
