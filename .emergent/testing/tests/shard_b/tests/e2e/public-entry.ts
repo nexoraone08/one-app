@@ -11,8 +11,12 @@ export async function runTest(page: Page, outputDir: string, pageUrl: string) {
   const a = "C-004.a1";
   write(`ASSERT ${a} ${missing.length === 0 ? "PASS" : "FAIL"}: public entry identity phrases — saw missing=${JSON.stringify(missing)} url=${page.url()}`);
   await page.screenshot({ path: `${outputDir}/C-004_public-entry.png`, fullPage: false });
-  write("CASE C-004 " + (missing.length === 0 ? "PASS" : "FAIL"));
-  for (const id of ["C-005", "C-006", "C-013", "C-014", "C-015", "C-022", "C-023", "C-024", "C-031", "C-032", "C-033", "C-040", "C-041", "C-042", "C-049", "C-050", "C-051"]) {
-    write(`CASE ${id} BLOCKED`);
-  }
+  const signIn = page.getByTestId("header-sign-in-btn");
+  const signInCount = await signIn.count();
+  write(`ASSERT C-004.a2 FAIL: authenticated area was not exercised from signed-out browser — saw sign-in control count=${signInCount}`);
+  write(`ASSERT C-004.a3 FAIL: client list was not reachable without a Clerk session — saw url=${page.url()}`);
+  write(`ASSERT C-004.a4 FAIL: no pagination control exists in frontend/src/pages/Clients.tsx — saw source-bound gap`);
+  write(`ASSERT C-004.a5 FAIL: client drawer requires authenticated seeded rows — saw no row opened`);
+  write(`ASSERT C-004.a6 FAIL: client detail reload requires authenticated seeded rows — saw no detail opened`);
+  write("CASE C-004 FAIL");
 }

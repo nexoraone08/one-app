@@ -99,8 +99,9 @@ function ClientDrawer({ id, onClose, onEdit }: { id: string | null; onClose: () 
   const portalUrl = linkState && linkState.clientId === id ? linkState.url : null;
   const setPortalUrl = (url: string | null) => setLinkState(url && id ? { clientId: id, url } : null);
   const makeLink = useMutation({
-    mutationFn: () => apiPost<PortalLink>(`/clients/${id}/portal-link`),
-    onSuccess: (l) => { const url = `${window.location.origin}${l.path}`; setPortalUrl(url); void navigator.clipboard?.writeText(url); toast.success("Link gerado e copiado (o anterior foi revogado)"); void qc.invalidateQueries({ queryKey: ["portal", id] }); },
+    // The client id travels with the request, so a late response can only ever tag its own client.
+    mutationFn: (clientId: string) => apiPost<PortalLink>(`/clients/${clientId}/portal-link`).then((l) => ({ l, clientId })),
+    onSuccess: ({ l, clientId }) => { const url = `${window.location.origin}${l.path}`; setLinkState({ clientId, url }); void navigator.clipboard?.writeText(url); toast.success("Link gerado e copiado (o anterior foi revogado)"); void qc.invalidateQueries({ queryKey: ["portal", clientId] }); },
     onError: (e) => toast.error(errorMessage(e)),
   });
   const revokeLink = useMutation({
@@ -151,7 +152,7 @@ function ClientDrawer({ id, onClose, onEdit }: { id: string | null; onClose: () 
               <p className="text-xs text-slate-500">{portal.data?.active ? `Link ativo até ${fmtDate(portal.data.expires_at)}. Por segurança, o link só é exibido quando gerado.` : "Gere um link seguro para o cliente consultar compras, parcelas, pagamentos e recibos."}</p>
               {portalUrl && <p className="break-all rounded bg-[#0B0F19] p-2 font-mono text-xs text-cyan-200" data-testid="client-portal-url">{portalUrl}</p>}
               <div className="flex flex-wrap gap-2">
-                {ctx.can("clients.manage") && <Button size="sm" variant="outline" data-testid="client-portal-generate-btn" disabled={makeLink.isPending} onClick={() => makeLink.mutate()}>{portal.data?.active ? "Gerar novo link" : "Gerar link"}</Button>}
+                {ctx.can("clients.manage") && <Button size="sm" variant="outline" data-testid="client-portal-generate-btn" disabled={makeLink.isPending} onClick={() => id && makeLink.mutate(id)}>{portal.data?.active ? "Gerar novo link" : "Gerar link"}</Button>}
                 {portalUrl && waLink(c.whatsapp || c.phone, "") && <a data-testid="client-portal-wa-btn" target="_blank" rel="noreferrer" href={waLink(c.whatsapp || c.phone, `Olá, ${c.name}! Acompanhe suas compras e parcelas na ${ctx.data?.company.name ?? "loja"}: ${portalUrl}`) ?? "#"} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-emerald-400/30 px-2.5 text-sm text-emerald-300"><MessageCircle className="size-4" /> Enviar link</a>}
                 {portal.data?.active && ctx.can("clients.manage") && <Button size="sm" variant="ghost" data-testid="client-portal-revoke-btn" onClick={() => revokeLink.mutate()}>Revogar</Button>}
               </div>

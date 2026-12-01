@@ -76,7 +76,7 @@ None. No demo data is created; every record is user-entered.
 
 ## Stabilization rules (finalization pass)
 - Communication: effective mode = MOST restrictive of client comm_mode and sale override (a sale can tighten, never loosen).
-- Queue: a message is sendable only if rule is active AND engine verdict is ok (paused → blocked "Cobrança pausada"; not-due → expired). "Abrir WhatsApp" re-fetches the queue (server re-validates + re-renders text) before opening. Sent messages store sent_date; "recuperado" uses it.
+- Queue: a message is sendable only if engine verdict is ok AND it is not on hold. Hold (not persisted, message stays queued so resume restores it): rule paused/cancelled or start_date in the future. A rule "completed" by max_messages still lets its last message be sent. Not-due → expired. "Abrir WhatsApp" re-fetches the queue (server re-validates + re-renders text) before opening. Sent messages store sent_date; "recuperado" uses it.
 - Discount limit counts unit-price reductions below catalog price. Negative stock prohibition enforced on sales (per branch for branch sales) and on manual branch movements. Zero-total cash sale is created as paid without a payment record.
 - _refresh_status uses optimistic concurrency (no lost concurrent payments).
 - Daily summary requires ai.assistant + finance.view. Sale detail audit history only with audit.view. Non-owner granters: invites/role changes are capped to the granter's own permissions and discount limit.

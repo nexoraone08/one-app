@@ -1,27 +1,3 @@
-ASSERT C-001.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-001 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-ASSERT C-010.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-010 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-ASSERT C-019.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-019 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-ASSERT C-028.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-028 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-ASSERT C-037.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-037 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-ASSERT C-046.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
-CASE C-046 BLOCKED: authenticated continuation requires a Clerk session and no saved state exists
-CASE C-002 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-003 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-011 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-012 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-020 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-021 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-029 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-030 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-038 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-039 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-047 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
-CASE C-048 BLOCKED: required namespaced actor/parent fixture was unavailable through the supported app seed routes
 ASSERT C-003.a5 PASS: GET /api/clients/{id} without session refuses access; saw status=401 body='{"detail":"Not signed in"}'
 ASSERT C-011.a1 PASS: GET /api/sales without session refuses access; saw status=401 body='{"detail":"Not signed in"}'
 ASSERT C-019.a3 PASS: GET /api/collections/rules without session refuses access; saw status=401 body='{"detail":"Not signed in"}'
@@ -34,21 +10,48 @@ CASE C-028 BLOCKED: protected team state unavailable without authenticated Clerk
 CASE C-039 PASS: invalid public portal token returned 404 without private data
 ASSERT C-037.a4 PASS: unknown catalog status=404 body='{"detail":"Catálogo não encontrado"}'
 CASE C-037 PASS: unknown catalog has no private data
-REVIEW C-001 BLOCKED: landing rendered brand/title, but authenticated continuation had no Clerk saved state
-REVIEW C-002 BLOCKED: no controllable clock or supported trial fixture; API/UI attempts could not set boundary
-REVIEW C-003 BLOCKED: unauthenticated direct client GET returned 401; two-company mutation fixture unavailable
-REVIEW C-010 BLOCKED: signed-out landing rendered, but authenticated client history fixture/session unavailable
-REVIEW C-011 BLOCKED: unauthenticated sales route returned 401; required sale/installment fixture unavailable
-REVIEW C-012 BLOCKED: payment race could not run without supported pending sale fixture
-REVIEW C-019 BLOCKED: unauthenticated collection rules route returned 401; sale fixture unavailable
-REVIEW C-020 BLOCKED: no user-facing processing control or controllable clock exists
-REVIEW C-021 BLOCKED: no supported collection occurrence fixture or processing control exists
-REVIEW C-028 BLOCKED: landing rendered, but team/AI continuation lacked authenticated Clerk fixture
-REVIEW C-029 BLOCKED: multi-actor Clerk users and consent/rule fixtures unavailable through supported routes
-REVIEW C-030 BLOCKED: pending AI proposal is not a seedable public entity; confirmation race not driven
-REVIEW C-037 BLOCKED: unknown catalog returned 404 safely, but valid catalog/cart fixture and authenticated reseller unavailable
-REVIEW C-038 BLOCKED: frontend-only cart has no seedable session; separate owner/cart journey not driven
-REVIEW C-039 BLOCKED: invalid portal token returned 404, but customer purchase/receipt fixture unavailable
-REVIEW C-046 BLOCKED: landing rendered, but owner settings logout/re-entry required saved Clerk session unavailable
-REVIEW C-047 BLOCKED: catalog route exists, but 997-row and cart fixture unavailable
-REVIEW C-048 BLOCKED: product update route exists, but scoped owner/product fixture unavailable
+ASSERT C-001.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-001 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-010.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-010 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-019.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-019 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-028.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-028 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-037.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-037 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-046.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-046 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-056.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-056 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-057.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-057 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-058.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-058 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-065.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-065 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-066.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-066 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-067.a1 PASS: signed-out entry rendered title "NEXORA ONE — Gestão empresarial inteligente" and brand=true
+CASE C-067 BLOCKED: named Clerk actor and/or scoped parent fixture unavailable; UI entry was checked
+ASSERT C-003.a1 FAIL: signed-out page cannot reach the authenticated seeded surface; title="NEXORA ONE — Gestão empresarial inteligente"
+CASE C-003 BLOCKED: UI entry and signed-out API attempt completed, but named Clerk actor and parent fixture are unavailable
+ASSERT C-011.a1 FAIL: signed-out page cannot reach the authenticated seeded surface; title="NEXORA ONE — Gestão empresarial inteligente"
+CASE C-011 BLOCKED: UI entry and signed-out API attempt completed, but named Clerk actor and parent fixture are unavailable
+ASSERT C-039.a1 FAIL: signed-out page cannot reach the authenticated seeded surface; title="NEXORA ONE — Gestão empresarial inteligente"
+CASE C-039 BLOCKED: UI entry and signed-out API attempt completed, but named Clerk actor and parent fixture are unavailable
+REVIEW C-001 BLOCKED: signed-out entry PASS with title "NEXORA ONE — Gestão empresarial inteligente"; Clerk actor/company creation unavailable
+REVIEW C-003 BLOCKED: signed-out protected API returned 401; named two-company Clerk fixture unavailable
+REVIEW C-010 BLOCKED: signed-out landing rendered; authenticated client fixture unavailable
+REVIEW C-011 BLOCKED: signed-out /api/sales returned 401; sale/installment/payment fixture unavailable
+REVIEW C-019 BLOCKED: signed-out /api/collections/rules returned 401; sale fixture unavailable
+REVIEW C-028 BLOCKED: signed-out /api/team returned 401; named owner/member Clerk fixture unavailable
+REVIEW C-037 BLOCKED: unknown catalog returned 404 without private data; named public catalog fixture unavailable
+REVIEW C-039 BLOCKED: invalid portal token returned 404; named owner/customer/purchase fixture unavailable
+REVIEW C-046 BLOCKED: signed-out landing rendered; owner/company/product fixture unavailable
+REVIEW C-056 BLOCKED: signed-out landing rendered; named catalog/cart fixture unavailable
+REVIEW C-057 BLOCKED: invalid portal token route returned 404; named A/B portal fixtures unavailable
+REVIEW C-058 BLOCKED: signed-out landing rendered; named catalog/product fixture unavailable
+REVIEW C-065 BLOCKED: signed-out landing rendered; named catalog/cart/owner fixture unavailable
+REVIEW C-066 BLOCKED: signed-out landing rendered; named owner/employee fixture unavailable
+REVIEW C-067 BLOCKED: signed-out landing rendered; named audit records/actors unavailable

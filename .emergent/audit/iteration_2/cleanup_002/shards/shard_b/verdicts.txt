@@ -1,0 +1,62 @@
+ASSERT C-004.a1 PASS: GET /api/ health status — saw 200 '{"service":"NEXORA ONE","status":"ok"}'
+CASE C-004 PASS
+ASSERT C-006.a2 PASS: unauthenticated clients refusal — saw 401 '{"detail":"Not signed in"}'
+CASE C-006 PASS
+ASSERT C-033.a5 PASS: unknown public catalog is readable 404 — saw 404 '{"detail":"Catálogo não encontrado"}'
+CASE C-033 PASS
+ASSERT C-004.a1 FAIL: public entry identity phrases — saw missing=["Sua empresa. Tudo conectado. Uma inteligência."] url=https://nexora-ai-223--1o8xy0t0.preview.emergentagent.com/
+CASE C-004 FAIL
+CASE C-005 BLOCKED
+CASE C-006 BLOCKED
+CASE C-013 BLOCKED
+CASE C-014 BLOCKED
+CASE C-015 BLOCKED
+CASE C-022 BLOCKED
+CASE C-023 BLOCKED
+CASE C-024 BLOCKED
+CASE C-031 BLOCKED
+CASE C-032 BLOCKED
+CASE C-033 BLOCKED
+CASE C-040 BLOCKED
+CASE C-041 BLOCKED
+CASE C-042 BLOCKED
+CASE C-049 BLOCKED
+CASE C-050 BLOCKED
+CASE C-051 BLOCKED
+ASSERT C-004.a1 PASS: public entry identity phrases — saw missing=[] url=https://nexora-ai-223--1o8xy0t0.preview.emergentagent.com/
+CASE C-004 PASS
+CASE C-005 BLOCKED
+CASE C-006 BLOCKED
+CASE C-013 BLOCKED
+CASE C-014 BLOCKED
+CASE C-015 BLOCKED
+CASE C-022 BLOCKED
+CASE C-023 BLOCKED
+CASE C-024 BLOCKED
+CASE C-031 BLOCKED
+CASE C-032 BLOCKED
+CASE C-033 BLOCKED
+CASE C-040 BLOCKED
+CASE C-041 BLOCKED
+CASE C-042 BLOCKED
+CASE C-049 BLOCKED
+CASE C-050 BLOCKED
+CASE C-051 BLOCKED
+REVIEW C-004 PASS: normalized h1 and landing copy rendered; initial fail was a whitespace test defect, rerun PASS
+REVIEW C-005 BLOCKED: no namespaced layout owner/company/client fixtures could be seeded; no browser assertion ran
+REVIEW C-006 BLOCKED: API unauthenticated GET /api/clients returned 401, but delayed/failure UI path was not executable
+REVIEW C-013 BLOCKED: Finance API surface exists, but no case-owned session/fixtures; no create/edit UI assertion ran
+REVIEW C-014 BLOCKED: generic account/payment seeds are unsupported by app models; no receivables state assertion ran
+REVIEW C-015 BLOCKED: concurrent finance actors and expenses were not seedable; no liquidation assertion ran
+REVIEW C-022 GAP: separate commercial consent/integration status controls absent from captured routes/components
+REVIEW C-023 GAP: payment claim/receipt upload and review surface is absent
+REVIEW C-024 BLOCKED: stale queue state could not be seeded safely; no duplicate marking assertion ran
+REVIEW C-031 GAP: customer negotiation channel/proposal surface is absent; only management assistant exists
+REVIEW C-032 GAP: customer-message ingestion and proposal persistence are absent
+REVIEW C-033 BLOCKED: unknown slug API returned 404, but seeded published/empty catalogs were unavailable
+REVIEW C-040 BLOCKED: sale fixtures and authenticated UI path were not available in scoped seed run
+REVIEW C-041 BLOCKED: zero-payment sale/installment fixture was unsupported; no payment rejection ran
+REVIEW C-042 BLOCKED: failure injection and pre-cancelled stock state were unavailable
+REVIEW C-049 GAP: printable receipt and file LGPD export are not implemented; export route returns JSON
+REVIEW C-050 BLOCKED: assistant route exists, but seeded AI company/customer/sales and real provider content were unavailable
+REVIEW C-051 BLOCKED: queue owner and message state matrix were unavailable; no duplicate/stale marking ran

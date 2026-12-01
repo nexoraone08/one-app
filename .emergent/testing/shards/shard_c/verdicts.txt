@@ -1,33 +1,29 @@
-CASE C-007 BLOCKED: approved admin Google credential unavailable
-CASE C-008 BLOCKED: approved admin Google credential and 25 company fixtures unavailable
-CASE C-009 BLOCKED: case-owned ordinary Google persona unavailable
-CASE C-016 BLOCKED: no case-owned actor/fixtures; UI and API setup cannot reach requested sale state
-CASE C-017 BLOCKED: frozen clock and case-owned sale/payment seed unavailable
-CASE C-018 BLOCKED: case-owned company and concurrent-save fixture unavailable
-CASE C-025 BLOCKED: live AI owner/collection fixtures not seeded
-CASE C-026 BLOCKED: case-owned AI actors and historical sales/payment fixtures unavailable
-CASE C-027 BLOCKED: case-owned collection rules and AI owner unavailable
-CASE C-034 GAP: backup recovery and privacy retention/deletion surfaces are not implemented
-CASE C-035 BLOCKED: 25 platform companies/subscriptions cannot be seeded without admin fixture
-CASE C-036 BLOCKED: plan boundary and case-owned owner/customer fixture unavailable
-CASE C-043 BLOCKED: fresh owned Google session unavailable; public root was available
-CASE C-044 BLOCKED: 1000-row multi-entity fixture unavailable
-CASE C-045 BLOCKED: fresh owned race-session fixture unavailable
-ASSERT C-052.a1 PASS: signed-out overview status=401 body="{\"detail\":\"Not signed in\"}"
-CASE C-052 PASS
-REVIEW C-007 BLOCKED: approved admin Google credential unavailable
-REVIEW C-008 BLOCKED: approved admin Google credential and 25 company fixtures unavailable
-REVIEW C-009 BLOCKED: case-owned ordinary Google persona unavailable
-REVIEW C-016 BLOCKED: no case-owned actor/fixtures; UI and API setup cannot reach requested sale state
-REVIEW C-017 BLOCKED: frozen clock and case-owned sale/payment seed unavailable
-REVIEW C-018 BLOCKED: case-owned company and concurrent-save fixture unavailable
-REVIEW C-025 BLOCKED: live AI owner/collection fixtures not seeded
-REVIEW C-026 BLOCKED: case-owned AI actors and historical sales/payment fixtures unavailable
-REVIEW C-027 BLOCKED: case-owned collection rules and AI owner unavailable
-REVIEW C-034 GAP: backup recovery and privacy retention/deletion surfaces are not implemented
-REVIEW C-035 BLOCKED: 25 platform companies/subscriptions cannot be seeded without admin fixture
-REVIEW C-036 BLOCKED: plan boundary and case-owned owner/customer fixture unavailable
-REVIEW C-043 BLOCKED: fresh owned Google session unavailable; public root rendered successfully
-REVIEW C-044 BLOCKED: 1000-row multi-entity fixture unavailable
-REVIEW C-045 BLOCKED: fresh owned race-session fixture unavailable
-REVIEW C-052 PASS: GET /api/admin/overview returned 401 Not signed in with no private fields
+ASSERT C-043.a1 PASS: public entry status=200 bytes=82432
+ASSERT C-043.api PASS: GET /api/ status=200 body='{"service":"NEXORA ONE","status":"ok"}'
+CASE C-043 PASS
+ASSERT C-043.a1 PASS: entry=NEXORA
+ONE
+Módulos
+Planos
+Entrar
+Nexora AI · Gestão empresarial inteligente
+Sua  url=https://nexora-ai-223--1o8xy0t0.preview.emergentagent.com/
+ASSERT C-043.a2 FAIL: after Google sign-in url=https://nexora-ai-223--1o8xy0t0.preview.emergentagent.com/sign-in
+CASE C-043 BLOCKED: Google-only sign-in did not yield an authenticated session
+CASE C-044 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-045 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-053 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-054 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-055 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-062 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-063 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+CASE C-064 BLOCKED: exact scoped Clerk actor and required fixture entities are unavailable
+REVIEW C-043 BLOCKED: public entry rendered and Google-only form stayed at /sign-in; no authorized actor/session was available
+REVIEW C-044 BLOCKED: no TEST_f015_list actor or 1000-row fixture; list pagination could not be driven
+REVIEW C-045 BLOCKED: no TEST_f015_race actor/company fixture; double-submit path not safely initialized
+REVIEW C-053 BLOCKED: unsupported sale/collection/payment seed entities and no scoped Clerk actor
+REVIEW C-054 BLOCKED: unsupported stock-per-branch seed entity and no scoped Clerk actor
+REVIEW C-055 BLOCKED: no failure-injection mechanism or scoped atomic-sale fixture
+REVIEW C-062 BLOCKED: no exact empty-company Clerk actor/session could be seeded
+REVIEW C-063 BLOCKED: no exact actor or purchase/payment/receipt fixtures for portal isolation
+REVIEW C-064 BLOCKED: exact invalid actor unavailable; document/identifier gap recorded in grounding

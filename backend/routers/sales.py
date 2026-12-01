@@ -221,7 +221,7 @@ async def _refresh_status(cid: str, sale_id: str) -> dict:
         paid_total = money(sum(i["paid"] for i in insts))
         balance = money(sum(i["remaining"] for i in insts))
         status = sale["status"] if sale["status"] == "cancelled" else _sale_status(paid_total, sale["total"])
-        res = await db.sales.update_one({"id": sale_id, "company_id": cid, "installments": sale["installments"]},
+        res = await db.sales.update_one({"id": sale_id, "company_id": cid, "installments": sale["installments"], "status": sale["status"]},
                                         {"$set": {"installments": insts, "paid_total": paid_total, "balance": balance, "status": status}})
         if res.matched_count:
             break

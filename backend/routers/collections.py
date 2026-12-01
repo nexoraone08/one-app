@@ -36,6 +36,18 @@ async def _rule(ctx: dict, rule_id: str) -> dict:
     return r
 
 
+def _on_hold(rule: dict, today: str) -> str | None:
+    """Temporary, non-persisted reasons a queued message cannot be sent right now.
+    A rule 'completed' by reaching max_messages still lets its last queued message go out."""
+    if rule["status"] == "paused":
+        return "Cobrança pausada"
+    if rule["status"] == "cancelled":
+        return "Cobrança cancelada"
+    if rule.get("start_date", "") > today:
+        return "Antes da data de início da cobrança"
+    return None
+
+
 @router.get("/collections/rules")
 async def list_rules(ctx: dict = Depends(require_perm("collections.view"))):
     rules = await db.collection_rules.find({"company_id": ctx["company_id"]}, {"_id": 0}).sort("created_at", -1).to_list(5000)
@@ -122,9 +134,10 @@ async def messages(status: str | None = None, ctx: dict = Depends(require_perm("
         rule = rules.get(m["rule_id"])
         verdict, reason, sale, client = (engine.evaluate(ctx["company"], rule, sales.get(rule["sale_id"]), clients.get(rule["client_id"]), today)
                                          if rule else ("stop", "Cobrança removida", None, None))
-        if rule and verdict == "ok" and rule["status"] != "active":
-            verdict, reason = "blocked", "Cobrança pausada"
-        if verdict != "ok":  # blocked / stopped / not due anymore → never sendable
+        hold = _on_hold(rule, today) if rule and verdict == "ok" else None
+        if hold:  # temporary: shown as not sendable, but stays queued so resuming restores it
+            m.update(status="blocked", reason=hold)
+        elif verdict != "ok":  # blocked / stopped / not due anymore → never sendable
             await db.collection_messages.update_one({"id": m["id"], "company_id": ctx["company_id"]}, {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})
             m.update(status="blocked" if verdict == "blocked" else "expired", reason=reason)
         elif sale and client:
@@ -142,8 +155,9 @@ async def message_action(message_id: str, action: str, ctx: dict = Depends(requi
     if action == "sent":  # re-check blocks at the very last moment
         rule = await db.collection_rules.find_one({"id": msg["rule_id"], "company_id": ctx["company_id"]}, {"_id": 0})
         verdict, reason, _, _ = await engine.check(ctx["company"], rule, today_iso()) if rule else ("stop", "Cobrança removida", None, None)
-        if rule and verdict == "ok" and rule["status"] != "active":
-            verdict, reason = "blocked", "Cobrança pausada"
+        hold = _on_hold(rule, today_iso()) if rule and verdict == "ok" else None
+        if hold:
+            raise HTTPException(status_code=409, detail=f"Envio bloqueado: {hold}")
         if verdict != "ok":
             await db.collection_messages.update_one({"id": message_id, "company_id": ctx["company_id"]},
                                                     {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})

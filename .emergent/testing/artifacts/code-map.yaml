@@ -9,20 +9,25 @@ backend:
     - {method: "GET,PUT", path: "/api/clients/{client_id}", handler: "backend/routers/clients.py:64,78", auth: "permission clients.view/manage", body: "ClientIn", writes: ["clients", "sales denormalized name", "audit_logs"], notes: "foreign-company or missing id is 404"}
     - {method: POST, path: "/api/clients/{client_id}/archive", handler: "backend/routers/clients.py:92", auth: "clients.manage", body: "archived query bool", writes: ["clients", "audit_logs"], notes: "soft archive"}
     - {method: PATCH, path: "/api/clients/{client_id}/communication", handler: "backend/routers/clients.py:102", auth: "clients.communication", body: "ClientCommUpdate", writes: ["clients", "audit_logs"], notes: "auto/manual/none"}
-    - {method: "GET,POST", path: "/api/products", handler: "backend/routers/products.py:42,57", auth: "products.view/manage", body: "ProductIn", writes: ["products", "audit_logs"], notes: "image_url must be http(s); code collision is 409"}
+    - {method: "GET,POST", path: "/api/products", handler: "backend/routers/products.py:42,57", auth: "products.view/manage", body: "ProductIn", writes: ["products", "audit_logs"], notes: "image_url must be http(s); code collision is 409; list search escapes literal input"}
     - {method: PUT, path: "/api/products/{product_id}", handler: "backend/routers/products.py:68", auth: "products.manage", body: "ProductIn", writes: ["products", "audit_logs"], notes: "company scoped; code collision 409"}
     - {method: POST, path: "/api/products/{product_id}/stock", handler: "backend/routers/products.py:81", auth: "stock.manage", body: "StockMoveIn", writes: ["products", "stock_movements", "audit_logs"], notes: "branch stock and negative-stock setting apply"}
-    - {method: "GET,POST", path: "/api/sales", handler: "backend/routers/sales.py:70,94", auth: "sales.view/create", body: "SaleCreate", writes: ["sales", "payments optional", "stock_movements", "audit_logs"], notes: "client/products must belong to company; dates use ISO; idempotency_key deduplicates"}
+    - {method: "GET,POST", path: "/api/sales", handler: "backend/routers/sales.py:70,94", auth: "sales.view/create", body: "SaleCreate", writes: ["sales", "payments optional", "stock_movements", "audit_logs"], notes: "client/products must belong to company; unit-price reductions count toward discount limit; branch stock is checked when negative stock is disabled; zero-total cash is paid without payment record; idempotency_key deduplicates"}
     - {method: POST, path: "/api/sales/{sale_id}/payments", handler: "backend/routers/sales.py:241", auth: "payments.register", body: "PaymentIn", writes: ["sales", "payments", "audit_logs"], notes: "atomic remaining guard returns 409 on overpay"}
     - {method: POST, path: "/api/payments/{payment_id}/reverse", handler: "backend/routers/sales.py:253", auth: "payments.reverse", body: "PaymentReverse", writes: ["payments", "sales", "audit_logs"], notes: "confirmed payment only; reason required"}
     - {method: POST, path: "/api/sales/{sale_id}/cancel", handler: "backend/routers/sales.py:273", auth: "sales.cancel", body: "SaleCancel", writes: ["sales", "stock_movements", "collection_rules/messages", "audit_logs"], notes: "restores sale stock movements"}
-    - {method: "GET,POST", path: "/api/finance/entries", handler: "backend/routers/finance.py:38,56", auth: "finance.view/manage", body: "FinanceEntryIn", writes: ["finance_entries", "audit_logs"], notes: "invalid dates 422; paid flag creates paid entry"}
+    - {method: "GET,POST", path: "/api/finance/entries", handler: "backend/routers/finance.py:38,56", auth: "finance.view/manage", body: "FinanceEntryIn", writes: ["finance_entries", "audit_logs"], notes: "invalid dates 422; paid flag stores explicit paid_at or today; report separates billed, received and paid expenses"}
     - {method: "GET,POST", path: "/api/collections/rules", handler: "backend/routers/collections.py:39,53", auth: "collections.view/manage", body: "CollectionRuleIn", writes: ["collection_rules", "audit_logs"], notes: "one active/paused rule per sale; start cannot be past"}
+    - {method: PATCH, path: "/api/collections/rules/{rule_id}", handler: "backend/routers/collections.py:79 update_rule", auth: "collections.manage", body: "CollectionRuleUpdate", writes: ["collection_rules", "collection_messages", "audit_logs"], notes: "pause/resume/cancel; active reschedules from today and cancellation expires queued messages"}
+    - {method: "GET,POST", path: "/api/collections/messages, /api/collections/messages/{message_id}/{action}", handler: "backend/routers/collections.py:107,135 messages/message_action", auth: "collections.view/manage", body: "action sent|dismiss", writes: ["collection_messages", "collection_rules", "audit_logs"], notes: "listing revalidates eligibility; sent rechecks pause/block and returns 409 when blocked"}
+    - {method: GET, path: "/api/collections/calendar", handler: "backend/routers/collections.py:162 calendar", auth: "collections.view", body: "month query", writes: [], notes: "schedules skip Sundays and national holidays; reports paused rules"}
     - {method: "GET,POST", path: "/api/branches", handler: "backend/routers/branches.py:14,30", auth: "context/manage", body: "BranchIn", writes: ["branches", "audit_logs"], notes: "Premium module; duplicate name 409 and invalid parent 422"}
     - {method: GET, path: "/api/audit", handler: "backend/routers/account.py or audit router", auth: "audit.view", body: null, writes: [], notes: "company scoped; action filter must be literal prefix"}
     - {method: "GET,POST", path: "/api/ai/assistant/ask", handler: "backend/routers/ai.py:33", auth: "ai.assistant plus finance.view", body: "AskIn", writes: ["ai_messages", "ai_usage"], notes: "SSE data delta/done; LLM exceptions emit clean error event"}
     - {method: POST, path: "/api/ai/admin/command", handler: "backend/routers/ai.py:65", auth: "ai.admin", body: "AskIn", writes: ["ai_commands"], notes: "plan then confirmation; critical confirmation is exact company name"}
+    - {method: "GET,POST", path: "/api/ai/daily-summary, /api/ai/daily-summary/generate", handler: "backend/routers/ai.py:187,194", auth: "ai.assistant plus finance.view", body: null, writes: ["daily_summaries", "ai_usage"], notes: "company/day idempotent; missing finance permission is 403"}
     - {method: "GET,POST", path: "/api/clients/{client_id}/portal-link", handler: "backend/routers/public.py:40,55", auth: "clients.manage/view", body: null, writes: ["portal_tokens", "audit_logs"], notes: "new link revokes prior; public token is SHA-256 stored"}
+    - {method: DELETE, path: "/api/clients/{client_id}/portal-link", handler: "backend/routers/public.py:63 revoke_portal_link", auth: "clients.manage", body: null, writes: ["portal_tokens", "audit_logs"], notes: "revokes the selected client's active token"}
     - {method: GET, path: "/api/public/catalog/{slug}", handler: "backend/routers/public.py:24", auth: "none", body: null, writes: [], notes: "returns price and availability, never cost; stock quantity is removed"}
     - {method: GET, path: "/api/public/portal/{token}", handler: "backend/routers/public.py:70", auth: "none token", body: null, writes: ["portal_tokens last_access_at"], notes: "invalid/revoked/expired token 404 and data is client-bound"}
     - {method: "POST", path: "/api/cron/collections", handler: "backend/routers/collections.py:217", auth: "WEBHOOK_CRON_SECRET bearer", body: "run_id", writes: ["cron_runs", "collection messages"], notes: "missing bearer 401"}
@@ -79,5 +84,26 @@ files_read:
   - " /app/.emergent/testing/seed_templates/shared.py: deterministic namespace, API write and readback helper"
   - " /app/.emergent/testing/seed_templates/seed_runner.py: dependency-ordered runner and alias ids output"
   - " /app/.emergent/testing/generated/seed_check.py: current Clerk principal and company validation"
+  - "backend/lib/collections.py: changed eligibility, blocking, scheduling and preload"
+  - "backend/lib/db.py: changed catalog slug unique index"
+  - "backend/routers/account.py: changed onboarding, owner settings, slug and literal audit filtering"
+  - "backend/routers/ai.py: changed assistant finance permission and daily summary"
+  - "backend/routers/branches.py: changed validation and received-payment report"
+  - "backend/routers/collections.py: changed message revalidation, pause/cancel and cron guards"
+  - "backend/routers/finance.py: changed paid_at and period report calculations"
+  - "backend/routers/products.py: changed stock movement validation"
+  - "backend/routers/sales.py: changed discount, branch stock, zero-total cash and payment concurrency"
+  - "backend/routers/team.py: changed role, permission and discount-limit bounding"
+  - "frontend/src/components/auth/ClerkAuthProvider.tsx: changed auth bridge cache reset and sign-out redirect"
+  - "frontend/src/pages/Clients.tsx: changed client-scoped portal URL state"
+  - "frontend/src/pages/Collections.tsx: changed server revalidation before WhatsApp"
+  - "frontend/src/pages/Dashboard.tsx: changed daily-summary visibility"
+  - "frontend/src/pages/Finance.tsx: changed paid-date controls"
+  - "frontend/src/pages/Landing.tsx: changed signed-out entry links"
+  - "frontend/src/pages/SaleDetail.tsx: changed audit history permission boundary"
   - "I verified client, product, finance_entry and branch API templates with two ctxb records and real post-write readback; only client was rerun to prove existing=2 idempotency."
-  - "I did not verify sale, collection_rule or membership because they require a prepared parent sale/role fixture; I recorded this as the concrete remaining blocker rather than creating unscoped data."
+  - "I did not verify sale, collection_rule or membership because sale writes stock/payment side effects, collection rules need distinct open-sale parents, and membership needs an unused example.com Clerk identity; I recorded selective reseeding blockers rather than creating unscoped data."
+  - "The incremental diff changes discount-limit and branch-stock enforcement, collection eligibility rechecks, finance paid_at/reporting, team caps, catalog slug uniqueness, portal drawer state, Clerk cache reset, landing entry controls, audit visibility and daily-summary permissions; I read both sides before patching these relationships."
+  - "I verified affected client and product API templates with two ctxb records, client idempotent rerun, uppercase names and a count=3 run; I verified seed_runner with alias-keyed ids.json and seed_output.txt."
+  - "I also verified finance_entry and branch with --route api --shard ctxb; finance preserved caller-supplied paid_at and branch returned two stored IDs."
+  - "I read the changed source files listed in the continuity diff and kept the previously mapped unchanged routes, handlers, models, schemas, API client, pages and shared auth state byte-stable."

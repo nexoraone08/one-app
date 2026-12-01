@@ -1,0 +1,20 @@
+{
+  "runner-client": {
+    "id": "1bee6f7c-f282-4baa-9d02-be979b27f91d",
+    "company_id": "900211d7-c999-4c20-9c4a-189dc54db33c",
+    "name": "ctxb-5f12f1c6-UPPER_CTXB_Runner_Client",
+    "phone": "5511999991020",
+    "whatsapp": null,
+    "email": null,
+    "address": null,
+    "document": null,
+    "notes": null,
+    "comm_mode": "manual",
+    "archived": false,
+    "created_by": "user_3MqJ4ktZX3gA4xGe3DKXCJJuA8v",
+    "created_at": "2026-12-01T00:24:44.707624+00:00",
+    "total_bought": 0,
+    "balance": 0,
+    "sales_count": 0
+  }
+}

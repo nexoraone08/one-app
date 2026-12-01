@@ -29,7 +29,8 @@ def run(entity, route, rows, shard, endpoint, required, nonempty, namespaced, id
         r=dict(original)
         for f in namespaced:
             if f in r: r[f]=ns(shard,f,r[f],i)
-        wanted={f:r.get(f) for f in (namespaced or []) if f in r}
+        wanted={f:r.get(f) for f in (identity or namespaced or []) if f in r}
+        # Identity matching is scoped to the owner whenever the API returns it.
         doc=next((x for x in listed if all(x.get(k)==v for k,v in wanted.items())),None) if wanted else None
         if doc is None:
             resp=requests.post(BASE+endpoint, json=r, headers=headers, timeout=30)
@@ -43,8 +44,13 @@ def run(entity, route, rows, shard, endpoint, required, nonempty, namespaced, id
     if after.status_code==200 and isinstance(after.json(),list):
         fresh=after.json(); checked=[]
         for x in out:
-            match=next((y for y in fresh if y.get('id')==x.get('id')),x); checked.append(match)
+            match=next((y for y in fresh if y.get('id')==x.get('id')),None)
+            if match is None:
+                raise RuntimeError(f"{entity!r} readback did not contain id={x.get('id')!r}")
+            checked.append(match)
         out=checked
+    if len(out) < len(rows):
+        raise RuntimeError(f"{entity!r} read_back={len(out)!r} requested={len(rows)!r}")
     result={"entity":entity,"requested":len(rows),"created":created,"existing":existing,"read_back":len(out),"ids":[x["id"] for x in out],"records":out,"route":route,"shard":shard}
     print(f"CONFIRMED: {entity} requested={len(rows)} created={created} existing={existing} read_back={len(out)} (namespace {shard})")
     print(json.dumps(result,ensure_ascii=False))
@@ -54,6 +60,11 @@ def main(entity, route, input_path, shard, endpoint, required, nonempty, namespa
     try:
         rows=json.load(open(input_path)) if input_path else json.load(sys.stdin)
         if not isinstance(rows,list): raise ValueError("input must be a JSON array")
+        count = int(os.environ.get("SEED_COUNT", "1"))
+        if count < 1: raise ValueError(f"count={count!r} must be positive")
+        if count > 1:
+            if len(rows) != 1: raise ValueError("--count requires exactly one input record")
+            rows = [dict(rows[0]) for _ in range(count)]
         return run(entity,route,rows,shard,endpoint,required,nonempty,namespaced,[])
     except Exception as e:
         err=traceback.format_exc(); print(json.dumps({"entity":entity,"requested":0,"created":0,"existing":0,"read_back":0,"ids":[],"records":[],"route":route,"shard":shard,"error":err}))
