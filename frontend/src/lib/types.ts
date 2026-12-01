@@ -222,11 +222,11 @@ export type AiInputMode = "text" | "voice";
 /** output_mode is reserved for future spoken replies; today it is always "text". */
 export interface AiMessage { id: string; kind: "assistant"; role: "user" | "assistant"; content: string; created_at: string; input_mode?: AiInputMode; output_mode?: "text" | "voice" }
 export interface TranscriptOut { text: string }
-export type AiCommandStatus = "pending_confirmation" | "executing" | "executed" | "failed" | "rejected" | "cancelled" | "stale" | "clarify" | "redirect_assistant";
+export type AiCommandStatus = "pending_confirmation" | "executing" | "executed" | "failed" | "rejected" | "cancelled" | "stale" | "clarify" | "redirect_assistant" | "answered";
 export interface AiCommand {
   id: string; command: string; action: string | null; args: Record<string, unknown>; reply: string; status: AiCommandStatus;
   title: string; before?: unknown; after?: unknown; critical?: boolean; reversible?: boolean; note?: string;
-  result?: { confirmado: string }; error?: string | null; undone?: boolean; user_name: string; created_at: string; executed_at?: string;
+  result?: { confirmado: string; items?: string[] }; error?: string | null; undone?: boolean; user_name: string; created_at: string; executed_at?: string;
 }
 
 // ---- Branches (routers/branches.py, model BranchIn) ----

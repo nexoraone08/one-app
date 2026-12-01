@@ -3,10 +3,19 @@ import { Link } from "react-router-dom";
 import { Maximize2, Sparkles } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AssistantThread } from "@/components/ai/AssistantChat";
+import AdminAgent from "@/components/ai/AdminAgent";
+import { useCtx } from "@/hooks/useCtx";
+import { cn } from "@/lib/utils";
 
-/** Floating AI chat available from every app screen (same assistant, history and company scope). */
+type Mode = "ask" | "admin";
+
+/** Floating AI chat available from every app screen: questions (assistant) and commands (AI administrator). */
 export default function ChatDock() {
+  const ctx = useCtx();
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("ask");
+  const canAdmin = ctx.can("ai.admin");
+  const active: Mode = canAdmin ? mode : "ask";
   return (
     <>
       {!open && (
@@ -32,8 +41,16 @@ export default function ChatDock() {
               </div>
               <Link to="/app/ai" onClick={() => setOpen(false)} data-testid="chat-dock-expand-link" aria-label="Abrir página da IA" className="ml-auto text-slate-400 transition-colors duration-150 hover:text-white"><Maximize2 className="size-4" /></Link>
             </div>
+            {canAdmin && (
+              <div className="mt-3 grid grid-cols-2 gap-1 rounded-lg border border-[#1E2E48] bg-[#0B0F19] p-1" role="tablist">
+                {([["ask", "Perguntar"], ["admin", "Comandar"]] as const).map(([m, label]) => (
+                  <button key={m} type="button" role="tab" aria-selected={active === m} data-testid={`chat-dock-mode-${m}`} onClick={() => setMode(m)}
+                    className={cn("rounded-md py-1.5 text-sm font-medium transition-colors duration-150", active === m ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white")}>{label}</button>
+                ))}
+              </div>
+            )}
           </SheetHeader>
-          <AssistantThread compact />
+          {active === "ask" ? <AssistantThread compact /> : <AdminAgent compact />}
         </SheetContent>
       </Sheet>
     </>

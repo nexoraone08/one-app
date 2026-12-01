@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from lib import ai, ai_admin
+from lib import ai, ai_admin, ai_ops
+from lib.dates import today_iso
 from lib.catalog import COMM_MODES
 from lib.audit import audit
 from lib.db import db
@@ -105,12 +106,28 @@ async def commands(ctx: dict = Depends(require_perm("ai.admin"))):
 async def command(body: AskIn, ctx: dict = Depends(require_perm("ai.admin"))):
     """Staff-only, authenticated. Client messages never reach this endpoint."""
     await ai.consume_quota(ctx, "admin")
-    raw = await ai.complete(ai_admin.PARSER_SYSTEM, f"admin-{ctx['company_id']}-{new_id()}", body.text)
+    from datetime import date as _d
+    today = today_iso()
+    weekday = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"][_d.fromisoformat(today).weekday()]
+    raw = await ai.complete(ai_admin.PARSER_SYSTEM, f"admin-{ctx['company_id']}-{new_id()}", f"Hoje é {today} ({weekday}-feira).\nPedido do usuário: {body.text}")
     intent = ai.parse_json(raw)
-    action, args, reply = intent.get("action"), intent.get("args") or {}, intent.get("reply") or ""
+    action, args, reply = intent.get("action"), intent.get("args"), intent.get("reply")
+    action = action if isinstance(action, str) else "reject"
+    args = args if isinstance(args, dict) else {}
+    reply = reply if isinstance(reply, str) else ""
     base = {"id": new_id(), "company_id": ctx["company_id"], "user_id": ctx["user"]["user_id"],
             "user_name": ctx["user"].get("name") or ctx["user"].get("email"), "command": body.text,
             "action": action, "args": args, "reply": reply, "created_at": now_iso()}
+    if action in ai_ops.READS:  # read-only: answered now from real data, nothing changes
+        perm, title = ai_ops.READS[action]
+        try:
+            if perm not in ctx["perms"]:
+                raise HTTPException(status_code=403, detail=f"Você não tem permissão para: {title}")
+            doc = {**base, "status": "answered", "title": title, "result": await ai_ops.answer(ctx, action, args)}
+        except HTTPException as e:
+            doc = {**base, "status": "failed", "title": title, "error": e.detail}
+        await db.ai_commands.insert_one(dict(doc))
+        return doc
     if action in ("query", "clarify", "reject") or action not in ai_admin.ACTIONS:
         status = {"query": "redirect_assistant", "clarify": "clarify"}.get(action, "rejected")
         doc = {**base, "status": status, "title": reply or "Comando não permitido",
@@ -153,7 +170,7 @@ async def confirm(command_id: str, body: ConfirmIn, ctx: dict = Depends(require_
         await db.ai_commands.update_one({"id": command_id}, {"$set": {"status": "failed", "error": e.detail, "executed_at": now_iso()}})
         await audit(ctx, "ai.command_failed", "ai_command", command_id, before=cmd["before"], after={"error": e.detail}, summary=f"IA: falha em '{cmd['title']}' — {e.detail}")
         raise
-    target = {**fresh["target"], **({"member_id": result["member_id"]} if "member_id" in result else {})}
+    target = {**fresh["target"], **result.pop("target_extra", {}), **({"member_id": result["member_id"]} if "member_id" in result else {})}
     await db.ai_commands.update_one({"id": command_id}, {"$set": {"status": "executed", "result": result, "target": target, "executed_at": now_iso()}})
     await audit(ctx, "ai.command_executed", "ai_command", command_id, before=cmd["before"], after=cmd["after"],
                 summary=f"IA executou '{cmd['title']}' a pedido de {cmd['user_name']}: {result['confirmado']}")
