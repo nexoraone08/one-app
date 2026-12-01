@@ -1,19 +1,19 @@
-import { Fragment, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Bot, Check, Loader2, Send, ShieldCheck, Sparkles, Undo2, X } from "lucide-react";
+import { Bot, Check, Loader2, Send, ShieldCheck, Undo2, X } from "lucide-react";
 import { Empty, PageHeader, Panel, Pill } from "@/components/common/ui-kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { apiGet, apiPost, apiStream, errorMessage } from "@/lib/api";
+import { apiGet, apiPost, errorMessage } from "@/lib/api";
+import { AssistantThread, VoiceControls, transcribeAudio, useVoiceRecorder } from "@/components/ai/AssistantChat";
 import { fmtDateTime, type Tone } from "@/lib/format";
-import type { AiCommand, AiMessage } from "@/lib/types";
+import type { AiCommand } from "@/lib/types";
 import { useCtx } from "@/hooks/useCtx";
 import { cn } from "@/lib/utils";
 
-const QUESTIONS = ["Quanto vendi esta semana?", "Quanto recebi este mês?", "Quem são meus maiores devedores?", "Quais produtos vendem mais?",
-  "Quais clientes compram com frequência?", "Quanto tenho previsto para receber?", "Quanto foi recuperado em cobranças?", "Qual funcionário vendeu mais?"];
+export { RichText } from "@/components/ai/AssistantChat";
 const COMMANDS = ["Pause todas as cobranças", "Retome as cobranças", "Altere o horário das cobranças para 9 horas", "Configure cobranças semanais",
   "Bloqueie mensagens para o cliente …", "Desfaça a última alteração"];
 const STATUS: Record<string, [string, Tone]> = {
@@ -21,77 +21,6 @@ const STATUS: Record<string, [string, Tone]> = {
   failed: ["Falhou", "danger"], rejected: ["Recusado", "danger"], cancelled: ["Cancelado", "muted"], stale: ["Expirado (estado mudou)", "muted"],
   clarify: ["Precisa de detalhes", "info"], redirect_assistant: ["Use o assistente gerencial", "ai"],
 };
-
-/** Minimal, safe rendering of the model's markdown: **bold** and "- " bullets. */
-export function RichText({ text }: { text: string }) {
-  return (
-    <div className="space-y-1">
-      {text.split("\n").map((line, i) => {
-        const bullet = /^\s*[-*•]\s+/.test(line);
-        const parts = line.replace(/^\s*[-*•]\s+/, "").split(/(\*\*[^*]+\*\*)/g);
-        const body = parts.map((p, k) => (p.startsWith("**") && p.endsWith("**") ? <strong key={k} className="text-white">{p.slice(2, -2)}</strong> : <Fragment key={k}>{p.replace(/^#+\s*/, "")}</Fragment>));
-        return line.trim() === "" ? <div key={i} className="h-1" /> : <p key={i} className={cn(bullet && "flex gap-2 pl-1")}>{bullet && <span className="mt-2 size-1.5 shrink-0 rounded-full bg-cyan-400" />}<span>{body}</span></p>;
-      })}
-    </div>
-  );
-}
-
-function Assistant() {
-  const qc = useQueryClient();
-  const hist = useQuery({ queryKey: ["ai", "assistant"], queryFn: () => apiGet<AiMessage[]>("/ai/assistant/history") });
-  const [text, setText] = useState("");
-  const [live, setLive] = useState<{ q: string; a: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const end = useRef<HTMLDivElement>(null);
-
-  const ask = async (q: string) => {
-    if (busy || q.trim().length < 2) return;
-    setBusy(true); setText(""); setLive({ q, a: "" });
-    try {
-      await apiStream("/ai/assistant/ask", { text: q }, (e) => {
-        if (e.delta) setLive((l) => (l ? { ...l, a: l.a + e.delta } : l));
-        if (e.error) toast.error(e.error);
-        end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-      });
-    } catch (e) { toast.error(errorMessage(e)); }
-    await qc.invalidateQueries({ queryKey: ["ai", "assistant"] });
-    setLive(null); setBusy(false);
-  };
-
-  const msgs = hist.data ?? [];
-  return (
-    <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-      <Panel className="flex min-h-[520px] flex-col p-0">
-        <div className="flex-1 space-y-4 overflow-y-auto p-5" data-testid="assistant-thread">
-          {msgs.length === 0 && !live && <Empty title="Pergunte sobre sua empresa" hint="Respostas geradas apenas com os dados reais registrados: vendas, pagamentos, despesas, dívidas e cobranças." />}
-          {msgs.map((m) => <Bubble key={m.id} role={m.role} text={m.content} />)}
-          {live && <><Bubble role="user" text={live.q} /><Bubble role="assistant" text={live.a} pending /></>}
-          <div ref={end} />
-        </div>
-        <form className="flex gap-2 border-t border-[#1E2E48] p-3" onSubmit={(e) => { e.preventDefault(); void ask(text); }}>
-          <Input data-testid="assistant-input" placeholder="Ex.: Quanto vendi esta semana?" value={text} onChange={(e) => setText(e.target.value)} disabled={busy} />
-          <Button data-testid="assistant-send-btn" type="submit" disabled={busy || text.trim().length < 2}>{busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}</Button>
-        </form>
-      </Panel>
-      <div className="space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Sugestões</p>
-        {QUESTIONS.map((q, i) => <button key={q} data-testid={`assistant-suggestion-${i}`} disabled={busy} onClick={() => void ask(q)} className="block w-full rounded-lg border border-[#1E2E48] bg-[#131D2E] px-3 py-2 text-left text-sm text-slate-300 transition-colors duration-150 hover:border-cyan-400/50 hover:text-white disabled:opacity-50">{q}</button>)}
-        <p className="pt-2 text-xs text-slate-500">O assistente pode sugerir melhorias, mas não altera dados. Não há dados por filial: módulo ainda não disponível.</p>
-      </div>
-    </div>
-  );
-}
-
-function Bubble({ role, text, pending }: { role: "user" | "assistant"; text: string; pending?: boolean }) {
-  return (
-    <div className={cn("flex gap-3 nx-rise", role === "user" && "justify-end")} data-testid={`bubble-${role}`}>
-      {role === "assistant" && <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-cyan-500/15 text-cyan-300"><Sparkles className="size-4" /></div>}
-      <div className={cn("max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed", role === "user" ? "bg-blue-600 text-white" : "border border-[#1E2E48] bg-[#101827] text-slate-300")}>
-        {text ? <RichText text={text} /> : pending && <Loader2 className="size-4 animate-spin text-cyan-300" />}
-      </div>
-    </div>
-  );
-}
 
 function Diff({ before, after }: { before: unknown; after: unknown }) {
   return (
@@ -114,12 +43,21 @@ function AdminAgent() {
   const confirm = useMutation({ mutationFn: (id: string) => apiPost<AiCommand>(`/ai/admin/commands/${id}/confirm`, { confirmation: confirmName || null }), onSuccess: (c) => { setConfirmName(""); toast.success(c.result?.confirmado ?? "Executado"); refresh(); }, onError });
   const cancel = useMutation({ mutationFn: (id: string) => apiPost(`/ai/admin/commands/${id}/cancel`), onSuccess: refresh, onError });
   const undo = useMutation({ mutationFn: (id: string) => apiPost<{ confirmado: string }>(`/ai/admin/commands/${id}/undo`), onSuccess: (r) => { toast.success(r.confirmado); refresh(); }, onError });
+  const [transcribing, setTranscribing] = useState(false);
+  const onAudio = useCallback(async (blob: Blob) => {
+    setTranscribing(true);
+    try { setText(await transcribeAudio(blob)); toast.success("Áudio transcrito. Revise o comando e toque em Enviar."); }
+    catch (e) { toast.error(errorMessage(e, "Não foi possível transcrever o áudio")); }
+    setTranscribing(false);
+  }, []);
+  const rec = useVoiceRecorder(onAudio);
 
   return (
     <div className="space-y-4">
       <Panel className="p-4">
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim().length >= 2) send.mutate(text); }}>
-          <Input data-testid="admin-command-input" placeholder="Ex.: Pause todas as cobranças" value={text} onChange={(e) => setText(e.target.value)} disabled={send.isPending} />
+          <Input data-testid="admin-command-input" placeholder={transcribing ? "Transcrevendo áudio…" : "Ex.: Pause todas as cobranças"} value={text} onChange={(e) => setText(e.target.value)} disabled={send.isPending || transcribing || rec.recording} />
+          <VoiceControls rec={rec} disabled={send.isPending || transcribing} testId="admin-command" />
           <Button data-testid="admin-command-send-btn" type="submit" disabled={send.isPending || text.trim().length < 2}>{send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />} Enviar</Button>
         </form>
         <div className="mt-3 flex flex-wrap gap-1.5">
@@ -174,7 +112,7 @@ export default function AiPage() {
           <TabsTrigger value="assistant" data-testid="ai-tab-assistant">Assistente gerencial</TabsTrigger>
           {admin && <TabsTrigger value="admin" data-testid="ai-tab-admin">Administrador inteligente</TabsTrigger>}
         </TabsList>
-        <TabsContent value="assistant" className="mt-4"><Assistant /></TabsContent>
+        <TabsContent value="assistant" className="mt-4"><AssistantThread /></TabsContent>
         {admin && <TabsContent value="admin" className="mt-4"><AdminAgent /></TabsContent>}
       </Tabs>
     </div>

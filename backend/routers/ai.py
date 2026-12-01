@@ -2,8 +2,9 @@
 (parse -> plan -> confirm -> execute -> undo, fully audited)."""
 
 import json
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -21,6 +22,25 @@ class AskIn(BaseModel):
     text: str = Field(min_length=2, max_length=1000)
 
 
+class AssistantAskIn(AskIn):
+    # How the user asked. "voice" = transcribed from a recorded message (the transcript is what is answered).
+    input_mode: Literal["text", "voice"] = "text"
+
+
+class TranscriptOut(BaseModel):
+    text: str
+
+
+AUDIO_TYPES = {"audio/webm": "webm", "audio/ogg": "webm", "audio/mp4": "mp4", "audio/m4a": "m4a", "audio/x-m4a": "m4a",
+               "audio/mpeg": "mp3", "audio/wav": "wav", "audio/x-wav": "wav", "video/webm": "webm", "video/mp4": "mp4"}
+MAX_AUDIO_BYTES = 10 * 1024 * 1024  # ~10 min of compressed speech; recorder stops at 2 min
+
+
+def _need_assistant_finance(ctx: dict) -> None:
+    if "finance.view" not in ctx["perms"]:
+        raise HTTPException(status_code=403, detail="O assistente gerencial exige permissão de ver o financeiro")
+
+
 class ConfirmIn(BaseModel):
     confirmation: str | None = Field(default=None, max_length=200)
 
@@ -30,17 +50,36 @@ async def assistant_history(ctx: dict = Depends(require_perm("ai.assistant"))):
     return await ai.history(ctx, "assistant", 40)
 
 
+@router.post("/assistant/transcribe", response_model=TranscriptOut)
+async def transcribe(audio: UploadFile = File(...), ctx: dict = Depends(require_perm("ai.assistant"))):
+    """Voice message -> text. Only transcribes; the client then sends the transcript to /assistant/ask."""
+    _need_assistant_finance(ctx)
+    ctype = (audio.content_type or "").split(";")[0].strip().lower()
+    ext = AUDIO_TYPES.get(ctype)
+    if not ext:
+        raise HTTPException(status_code=415, detail="Formato de áudio não suportado")
+    data = await audio.read(MAX_AUDIO_BYTES + 1)
+    if len(data) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Áudio muito longo. Grave mensagens de até 2 minutos.")
+    if len(data) < 1000:
+        raise HTTPException(status_code=422, detail="Áudio vazio ou curto demais")
+    await ai.consume_quota(ctx, "transcribe")
+    text = await ai.transcribe(data, f"voz.{ext}")
+    if len(text) < 2:
+        raise HTTPException(status_code=422, detail="Não entendi o áudio. Tente falar mais perto do microfone.")
+    return {"text": text[:1000]}
+
+
 @router.post("/assistant/ask")
-async def ask(body: AskIn, ctx: dict = Depends(require_perm("ai.assistant"))):
-    if "finance.view" not in ctx["perms"]:
-        raise HTTPException(status_code=403, detail="O assistente gerencial exige permissão de ver o financeiro")
+async def ask(body: AssistantAskIn, ctx: dict = Depends(require_perm("ai.assistant"))):
+    _need_assistant_finance(ctx)
     await ai.consume_quota(ctx, "assistant")
     past = await ai.history(ctx, "assistant", 8)
     data = await ai.snapshot(ctx)
     system = ai.ASSISTANT_SYSTEM.format(empresa=ctx["company"]["name"], dados=json.dumps(data, ensure_ascii=False, default=str))
     convo = "\n".join(f"{'Usuário' if m['role'] == 'user' else 'Assistente'}: {m['content']}" for m in past)
     prompt = (f"Conversa anterior:\n{convo}\n\n" if convo else "") + f"Pergunta: {body.text}"
-    await ai.save_message(ctx, "assistant", "user", body.text)
+    await ai.save_message(ctx, "assistant", "user", body.text, {"input_mode": body.input_mode})
 
     async def gen():
         parts: list[str] = []
@@ -50,8 +89,8 @@ async def ask(body: AskIn, ctx: dict = Depends(require_perm("ai.assistant"))):
                 yield f"data: {json.dumps({'delta': chunk})}\n\n"
         except Exception:
             yield f"data: {json.dumps({'error': 'Falha ao consultar a IA. Tente novamente.'})}\n\n"
-        if parts:
-            await ai.save_message(ctx, "assistant", "assistant", "".join(parts))
+        if parts:  # output_mode is ready for future spoken replies ("voice"); today always text
+            await ai.save_message(ctx, "assistant", "assistant", "".join(parts), {"output_mode": "text"})
         yield "data: {\"done\": true}\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

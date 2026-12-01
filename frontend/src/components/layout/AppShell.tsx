@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, Outlet, useLocation } from "react-router-dom";
+import ChatDock from "@/components/ai/ChatDock";
 import { useClerk, useUser } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -198,9 +199,10 @@ export default function AppShell() {
           Conta da empresa suspensa pela equipe Nexora. Entre em contato com o suporte.
         </div>
       )}
-      <main key={location.pathname} className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:py-8">
+      <main key={location.pathname} className="mx-auto max-w-[1400px] px-4 py-6 pb-24 sm:px-6 lg:py-8 lg:pb-24">
         <Outlet />
       </main>
+      {ctx.data && ctx.can("ai.assistant") && ctx.can("finance.view") && ctx.moduleOn("ai") && !location.pathname.startsWith("/app/ai") && <ChatDock />}
     </div>
   );
 }

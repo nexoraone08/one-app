@@ -83,3 +83,8 @@ None. No demo data is created; every record is user-entered.
 - Catalog slug: unique partial index; Branch report "received" = payments paid in the period. Finance "já paga" has its own payment date (default today).
 - CORS: wildcard never combined with credentials. Regex searches escaped. image_url must be http(s). LLM failures → 503.
 - Frontend: Clerk user change clears React Query cache + active company. Landing sign-in buttons render even while Clerk loads.
+
+## AI chat + voice (Etapas A e B, owner-authorized)
+- Floating chat (components/ai/ChatDock.tsx) on every /app screen except /app/ai, shown when user has ai.assistant + finance.view and module ai is on. Uses the SAME assistant (POST /api/ai/assistant/ask, SSE) and history (GET /api/ai/assistant/history, per user+company) as the AI page; shared UI in components/ai/AssistantChat.tsx (AssistantThread, RichText, useVoiceRecorder, VoiceControls).
+- Voice: browser MediaRecorder (webm/opus or mp4 on iOS), max 2 min → POST /api/ai/assistant/transcribe (multipart field "audio"; ai.assistant+finance.view; 415 bad type, 413 >10MB, 422 empty/unintelligible; consumes 1 AI quota unit "transcribe"; whisper-1, language pt, Emergent LLM key) → transcript auto-sent to ask with input_mode="voice". Replies are text; assistant messages store output_mode="text" (reserved for future "voice" replies). On the AI page, the Administrador inteligente input also has a mic: the transcript only FILLS the input for review — never auto-executed (existing plan → confirm flow).
+- Assistant snapshot now also has dia_de_hoje and per-branch month results (when branches module on); prompt maps "a receber"/despesas/resultado fields and forbids claiming changes were made.

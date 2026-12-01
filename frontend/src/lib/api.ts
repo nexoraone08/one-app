@@ -67,6 +67,18 @@ export function errorMessage(err: unknown, fallback = "Não foi possível conclu
   return fallback;
 }
 
+/** Multipart POST (file uploads such as voice messages). The browser sets the boundary header. */
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = tokenGetter ? await tokenGetter() : null;
+  if (token) headers["Authorization"] = `Bearer ${token}`;
+  const company = getActiveCompany();
+  if (company) headers["X-Company-Id"] = company;
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers, body: form });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => null));
+  return (await res.json()) as T;
+}
+
 /** POST that consumes a `data: {...}` event stream (AI responses), calling onEvent per event. */
 export async function apiStream(path: string, body: JsonBody, onEvent: (e: { delta?: string; error?: string; done?: boolean }) => void): Promise<void> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
