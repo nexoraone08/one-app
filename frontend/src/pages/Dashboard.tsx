@@ -30,7 +30,7 @@ export default function Dashboard() {
   const integ = useQuery({ queryKey: ["integrations"], queryFn: () => apiGet<Integration[]>("/integrations"), enabled: Boolean(ctx.data) });
   const d = dash.data && !dash.isError ? dash.data : null;
   const qc = useQueryClient();
-  const aiOn = ctx.can("ai.assistant") && ctx.moduleOn("ai");
+  const aiOn = ctx.can("ai.assistant") && ctx.can("finance.view") && ctx.moduleOn("ai");
   const daily = useQuery({ queryKey: ["daily-summary"], queryFn: () => apiGet<DailySummary | null>("/ai/daily-summary"), enabled: aiOn });
   const genDaily = useMutation({ mutationFn: () => apiPost<DailySummary>("/ai/daily-summary/generate"), onSuccess: () => void qc.invalidateQueries({ queryKey: ["daily-summary"] }), onError: (e) => toast.error(errorMessage(e)) });
 

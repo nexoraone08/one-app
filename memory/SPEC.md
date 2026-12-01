@@ -73,3 +73,13 @@ None. No demo data is created; every record is user-entered.
 - Client portal: POST/GET/DELETE /api/clients/{id}/portal-link (token_urlsafe(32), only SHA-256 stored in portal_tokens, 90-day expiry, one live link per client, audited). GET /api/public/portal/{token} → only that client's sales/installments/confirmed payments. Frontend /portal/:token with printable receipts.
 - Daily AI summary: daily_summaries{company_id,date unique}. Cron `.emergent/crons.yml` daily-ai-summary 07:00 America/Sao_Paulo → POST /api/cron/daily-summary (same bearer/dedup guard) → companies with modules.ai, within AI quota. GET /api/ai/daily-summary, POST /ai/daily-summary/generate (manual, consumes quota). Shown on dashboard.
 - Test company TEST_Loja Alfa was switched to Premium in the preview DB to test branches; catalog slug test-loja-alfa.
+
+## Stabilization rules (finalization pass)
+- Communication: effective mode = MOST restrictive of client comm_mode and sale override (a sale can tighten, never loosen).
+- Queue: a message is sendable only if rule is active AND engine verdict is ok (paused → blocked "Cobrança pausada"; not-due → expired). "Abrir WhatsApp" re-fetches the queue (server re-validates + re-renders text) before opening. Sent messages store sent_date; "recuperado" uses it.
+- Discount limit counts unit-price reductions below catalog price. Negative stock prohibition enforced on sales (per branch for branch sales) and on manual branch movements. Zero-total cash sale is created as paid without a payment record.
+- _refresh_status uses optimistic concurrency (no lost concurrent payments).
+- Daily summary requires ai.assistant + finance.view. Sale detail audit history only with audit.view. Non-owner granters: invites/role changes are capped to the granter's own permissions and discount limit.
+- Catalog slug: unique partial index; Branch report "received" = payments paid in the period. Finance "já paga" has its own payment date (default today).
+- CORS: wildcard never combined with credentials. Regex searches escaped. image_url must be http(s). LLM failures → 503.
+- Frontend: Clerk user change clears React Query cache + active company. Landing sign-in buttons render even while Clerk loads.

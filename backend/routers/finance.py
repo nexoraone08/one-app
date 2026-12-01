@@ -186,9 +186,10 @@ async def report(date_from: str, date_to: str, group: str = Query(default="day",
 
     # Recovered: payments received on/after the first collection message sent for that sale.
     first_sent: dict[str, str] = {}
-    for m in await db.collection_messages.find({"company_id": cid, "status": "sent_manual"}, {"_id": 0, "sale_id": 1, "run_date": 1, "sale_number": 1, "client_name": 1}).to_list(50000):
-        if m["sale_id"] not in first_sent or m["run_date"] < first_sent[m["sale_id"]]:
-            first_sent[m["sale_id"]] = m["run_date"]
+    for m in await db.collection_messages.find({"company_id": cid, "status": "sent_manual"}, {"_id": 0, "sale_id": 1, "run_date": 1, "sent_date": 1}).to_list(50000):
+        sent = m.get("sent_date") or m["run_date"]  # actual day it was sent (older records: scheduled day)
+        if m["sale_id"] not in first_sent or sent < first_sent[m["sale_id"]]:
+            first_sent[m["sale_id"]] = sent
     rec: dict[str, dict] = {}
     for p in pays:
         start = first_sent.get(p["sale_id"])

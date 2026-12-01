@@ -1,6 +1,9 @@
+"""/me, company onboarding, company switch, settings, integrations, audit log."""
+
 import os
 import re
-"""/me, company onboarding, company switch, settings, integrations, audit log."""
+
+from pymongo.errors import DuplicateKeyError
 
 from datetime import datetime, timedelta, timezone
 
@@ -151,7 +154,10 @@ async def owner_settings(body: OwnerSettingsUpdate, ctx: dict = Depends(require_
         raise HTTPException(status_code=422, detail="Defina o endereço (slug) do catálogo antes de publicá-lo")
     if not sets:
         return {"ok": True}
-    await db.companies.update_one({"id": ctx["company_id"]}, {"$set": sets})
+    try:
+        await db.companies.update_one({"id": ctx["company_id"]}, {"$set": sets})
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="Este endereço de catálogo já está em uso")
     action = "communication.global_block" if "settings.messaging_block" in sets else "company.owner_settings"
     await audit(ctx, action, "company", ctx["company_id"], before=before, after=sets,
                 summary="Configurações do proprietário alteradas")

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from lib.audit import audit
-from lib.catalog import OWNER_ONLY, PERMISSIONS, RANK, ROLE_LABELS, ROLES
+from lib.catalog import OWNER_ONLY, PERMISSIONS, RANK, ROLE_LABELS, ROLE_PERMISSIONS, ROLES
 from lib.db import db
 from lib.tenancy import effective_permissions, enforce_limit, require_perm
 from lib.util import new_id, now_iso
@@ -47,6 +47,23 @@ def _guard_role(ctx: dict, role: str) -> None:
         raise HTTPException(status_code=403, detail="Você não pode conceder um perfil igual ou superior ao seu")
 
 
+def _bounded_perms(ctx: dict, role: str) -> list[str] | None:
+    """Role defaults, capped to what a non-owner granter holds (None = plain role defaults)."""
+    if ctx["member"]["role"] == "owner":
+        return None
+    defaults = set(ROLE_PERMISSIONS[role]) - {"settings.owner"}
+    return None if defaults <= ctx["perms"] else sorted(defaults & ctx["perms"])
+
+
+def _bounded_discount(ctx: dict, value: float | None) -> float | None:
+    mine = ctx["member"].get("discount_limit_pct")
+    if ctx["member"]["role"] == "owner" or mine is None:
+        return value
+    if value is None or value > mine:
+        raise HTTPException(status_code=403, detail=f"Você não pode conceder limite de desconto acima do seu ({mine}%)")
+    return value
+
+
 @router.post("/team/invite")
 async def invite(body: MemberInvite, ctx: dict = Depends(require_perm("team.manage"))):
     _guard_role(ctx, body.role)
@@ -58,7 +75,8 @@ async def invite(body: MemberInvite, ctx: dict = Depends(require_perm("team.mana
     count = await db.memberships.count_documents({"company_id": ctx["company_id"], "status": {"$in": ["invited", "active", "blocked"]}})
     await enforce_limit(ctx, "users", count)
     doc = {"id": new_id(), "company_id": ctx["company_id"], "user_id": None, "email": email, "name": body.name,
-           "role": body.role, "status": "invited", "permissions": None, "discount_limit_pct": None,
+           "role": body.role, "status": "invited", "permissions": _bounded_perms(ctx, body.role),
+           "discount_limit_pct": ctx["member"].get("discount_limit_pct") if ctx["member"]["role"] != "owner" else None,
            "invited_by": ctx["user"]["user_id"], "created_at": now_iso()}
     # A person who already signed in to NEXORA joins immediately.
     known = await db.users.find_one({"email": email, "email_verified": True}, {"_id": 0})
@@ -81,12 +99,16 @@ async def update_member(member_id: str, body: MemberUpdate, ctx: dict = Depends(
     if body.role:
         _guard_role(ctx, body.role)
         sets["role"] = body.role
+        if body.permissions is None and target.get("permissions") is None:
+            bounded = _bounded_perms(ctx, body.role)
+            if bounded is not None:
+                sets["permissions"] = bounded
     if body.status:
         if target["status"] == "invited":
             raise HTTPException(status_code=400, detail="Convite pendente: revogue em vez de bloquear")
         sets["status"] = body.status
     if body.reset_permissions:
-        sets["permissions"] = None
+        sets["permissions"] = _bounded_perms(ctx, sets.get("role", target["role"]))
     elif body.permissions is not None:
         unknown = set(body.permissions) - set(PERMISSIONS)
         if unknown:
@@ -97,7 +119,7 @@ async def update_member(member_id: str, body: MemberUpdate, ctx: dict = Depends(
             raise HTTPException(status_code=403, detail="Você não pode conceder permissões que não possui")
         sets["permissions"] = sorted(set(body.permissions))
     if "discount_limit_pct" in body.model_fields_set:
-        sets["discount_limit_pct"] = body.discount_limit_pct
+        sets["discount_limit_pct"] = _bounded_discount(ctx, body.discount_limit_pct)
     if not sets:
         return _present(target)
     before = {k: target.get(k) for k in sets}

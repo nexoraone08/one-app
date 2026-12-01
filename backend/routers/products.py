@@ -90,12 +90,13 @@ async def move_stock(product_id: str, body: StockMoveIn, ctx: dict = Depends(req
         delta = -body.quantity
     else:  # adjust sets the absolute counted quantity
         delta = body.quantity - current
-    if current + delta < 0 and not (ctx["company"].get("settings") or {}).get("allow_negative_stock", True):
-        raise HTTPException(status_code=400, detail="Estoque insuficiente")
     if body.branch_id and not await db.branches.find_one({"id": body.branch_id, "company_id": ctx["company_id"], "kind": "branch"}):
         raise HTTPException(status_code=404, detail="Filial não encontrada")
     if body.type == "adjust" and body.branch_id:  # adjust counts the branch's own quantity
         delta = body.quantity - (product.get("stock_by_branch") or {}).get(body.branch_id, 0)
+    location_qty = (product.get("stock_by_branch") or {}).get(body.branch_id, 0) if body.branch_id else current
+    if location_qty + delta < 0 and not (ctx["company"].get("settings") or {}).get("allow_negative_stock", True):
+        raise HTTPException(status_code=400, detail="Estoque insuficiente")
     await record_movement(ctx, product, delta, body.type, body.reason or "Movimentação manual", branch_id=body.branch_id)
     await audit(ctx, f"stock.{body.type}", "product", product_id, before={"stock_qty": current},
                 after={"stock_qty": current + delta}, summary=f"Estoque de {product['name']}: {current} → {current + delta}")

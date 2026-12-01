@@ -151,6 +151,7 @@ export default function SaleDetailPage() {
               ))}
             </ul>
           </Panel>
+          {ctx.can("audit.view") && (
           <Panel className="p-4" testId="sale-history">
             <p className="mb-3 font-heading font-semibold text-white">Histórico de auditoria</p>
             <ol className="relative space-y-3 border-l border-[#26354F] pl-4">
@@ -163,6 +164,7 @@ export default function SaleDetailPage() {
               ))}
             </ol>
           </Panel>
+          )}
         </div>
       </div>
 

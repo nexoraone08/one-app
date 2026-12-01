@@ -126,8 +126,12 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
     if discount > subtotal:
         raise HTTPException(status_code=422, detail="Desconto maior que o subtotal")
     limit_pct = ctx["member"].get("discount_limit_pct")
-    if limit_pct is not None and subtotal and discount / subtotal * 100 > limit_pct + 1e-9:
-        raise HTTPException(status_code=403, detail=f"Desconto acima do seu limite autorizado ({limit_pct}%)")
+    if limit_pct is not None:
+        # A unit price below the catalog price is also a discount and counts against the limit.
+        list_total = money(sum(products[i["product_id"]]["price"] * i["quantity"] for i in items))
+        effective = money(discount + max(0.0, list_total - subtotal))
+        if list_total and effective / list_total * 100 > limit_pct + 1e-9:
+            raise HTTPException(status_code=403, detail=f"Desconto (incluindo redução de preço) acima do seu limite autorizado ({limit_pct}%)")
     total = money(subtotal - discount)
     sale_date = _valid_date(body.date, "date") if body.date else today_iso()
     branch = None
@@ -135,6 +139,19 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
         branch = await db.branches.find_one({"id": body.branch_id, "company_id": cid, "active": True}, {"_id": 0})
         if not branch or not module_enabled(ctx["company"], "branches"):
             raise HTTPException(status_code=404, detail="Filial/departamento não encontrado ou inativo")
+    settings = ctx["company"].get("settings") or {}
+    deduct = module_enabled(ctx["company"], "stock") and settings.get("stock_auto_deduct", True)
+    stock_branch = branch["id"] if branch and branch["kind"] == "branch" else None
+    if deduct and not settings.get("allow_negative_stock", True):
+        need: dict[str, float] = {}
+        for it in items:
+            if products[it["product_id"]].get("track_stock"):
+                need[it["product_id"]] = need.get(it["product_id"], 0) + it["quantity"]
+        for pid, qty in need.items():
+            p = products[pid]
+            available = (p.get("stock_by_branch") or {}).get(stock_branch, 0) if stock_branch else p.get("stock_qty", 0)
+            if qty > available + EPS:
+                raise HTTPException(status_code=409, detail=f"Estoque insuficiente de {p['name']} (disponível: {available:g})")
 
     if body.payment_type == "cash":
         plan = [{"amount": total, "due_date": sale_date}]
@@ -156,7 +173,7 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
         "subtotal": subtotal, "discount": discount, "total": total,
         "cost_total": money(sum(i["unit_cost"] * i["quantity"] for i in items)),
         "payment_method": body.payment_method, "payment_type": body.payment_type,
-        "installments": installments, "paid_total": 0.0, "balance": total, "status": "open",
+        "installments": installments, "paid_total": 0.0, "balance": total, "status": "paid" if total <= EPS else "open",
         "comm_mode": body.comm_mode, "notes": body.notes,
         "branch_id": branch["id"] if branch else None, "branch_name": branch["name"] if branch else None, "seller_id": ctx["user"]["user_id"],
         "seller_name": ctx["user"].get("name") or ctx["user"].get("email"),
@@ -173,15 +190,13 @@ async def create_sale(body: SaleCreate, ctx: dict = Depends(require_perm("sales.
                 "installments": len(installments), "payment_type": body.payment_type},
                 summary=f"Venda #{sale['number']} para {client['name']} — R$ {total:.2f}")
 
-    settings = ctx["company"].get("settings") or {}
-    if module_enabled(ctx["company"], "stock") and settings.get("stock_auto_deduct", True):
+    if deduct:
         for it in items:
             p = products[it["product_id"]]
             if p.get("track_stock"):
-                stock_branch = branch["id"] if branch and branch["kind"] == "branch" else None
                 await record_movement(ctx, p, -it["quantity"], "sale", f"Venda #{sale['number']}", sale["id"], stock_branch)
 
-    if body.payment_type == "cash" and body.paid_now:
+    if body.payment_type == "cash" and body.paid_now and total > EPS:
         await _apply_payment(ctx, sale, PaymentIn(installment_id=installments[0]["id"], amount=total,
                                                   method=body.payment_method, paid_at=sale_date))
     return present_sale(await _get(ctx, sale["id"]))
@@ -193,18 +208,23 @@ async def get_sale(sale_id: str, ctx: dict = Depends(require_perm("sales.view"))
     payments = await db.payments.find({"company_id": ctx["company_id"], "sale_id": sale_id}, {"_id": 0}) \
         .sort("created_at", -1).to_list(1000)
     history = await db.audit_logs.find({"company_id": ctx["company_id"], "entity": "sale", "entity_id": sale_id}, {"_id": 0}) \
-        .sort("created_at", -1).to_list(200)
+        .sort("created_at", -1).to_list(200) if "audit.view" in ctx["perms"] else []
     return {**present_sale(sale), "payments": payments, "history": history}
 
 
 async def _refresh_status(cid: str, sale_id: str) -> dict:
-    sale = await db.sales.find_one({"id": sale_id, "company_id": cid}, {"_id": 0})
-    insts = [{**i, "paid": money(i["paid"]), "remaining": money(max(i["remaining"], 0))} for i in sale["installments"]]
-    paid_total = money(sum(i["paid"] for i in insts))
-    balance = money(sum(i["remaining"] for i in insts))
-    status = sale["status"] if sale["status"] == "cancelled" else _sale_status(paid_total, sale["total"])
-    await db.sales.update_one({"id": sale_id, "company_id": cid},
-                              {"$set": {"installments": insts, "paid_total": paid_total, "balance": balance, "status": status}})
+    # Optimistic write: only commit totals computed from the exact installments we read, so a
+    # concurrent payment's $inc can never be overwritten by a stale snapshot.
+    for _ in range(10):
+        sale = await db.sales.find_one({"id": sale_id, "company_id": cid}, {"_id": 0})
+        insts = [{**i, "paid": money(i["paid"]), "remaining": money(max(i["remaining"], 0))} for i in sale["installments"]]
+        paid_total = money(sum(i["paid"] for i in insts))
+        balance = money(sum(i["remaining"] for i in insts))
+        status = sale["status"] if sale["status"] == "cancelled" else _sale_status(paid_total, sale["total"])
+        res = await db.sales.update_one({"id": sale_id, "company_id": cid, "installments": sale["installments"]},
+                                        {"$set": {"installments": insts, "paid_total": paid_total, "balance": balance, "status": status}})
+        if res.matched_count:
+            break
     return {**sale, "installments": insts, "paid_total": paid_total, "balance": balance, "status": status}
 
 

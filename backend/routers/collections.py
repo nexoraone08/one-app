@@ -122,7 +122,9 @@ async def messages(status: str | None = None, ctx: dict = Depends(require_perm("
         rule = rules.get(m["rule_id"])
         verdict, reason, sale, client = (engine.evaluate(ctx["company"], rule, sales.get(rule["sale_id"]), clients.get(rule["client_id"]), today)
                                          if rule else ("stop", "Cobrança removida", None, None))
-        if verdict in ("blocked", "stop"):
+        if rule and verdict == "ok" and rule["status"] != "active":
+            verdict, reason = "blocked", "Cobrança pausada"
+        if verdict != "ok":  # blocked / stopped / not due anymore → never sendable
             await db.collection_messages.update_one({"id": m["id"], "company_id": ctx["company_id"]}, {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})
             m.update(status="blocked" if verdict == "blocked" else "expired", reason=reason)
         elif sale and client:
@@ -138,14 +140,18 @@ async def message_action(message_id: str, action: str, ctx: dict = Depends(requi
     if not msg:
         raise HTTPException(status_code=409, detail="Mensagem não está mais na fila")
     if action == "sent":  # re-check blocks at the very last moment
-        rule = await db.collection_rules.find_one({"id": msg["rule_id"]}, {"_id": 0})
-        verdict, reason, _, _ = await engine.check(ctx["company"], rule, today_iso())
-        if verdict in ("blocked", "stop"):
-            await db.collection_messages.update_one({"id": message_id}, {"$set": {"status": "blocked", "reason": reason}})
+        rule = await db.collection_rules.find_one({"id": msg["rule_id"], "company_id": ctx["company_id"]}, {"_id": 0})
+        verdict, reason, _, _ = await engine.check(ctx["company"], rule, today_iso()) if rule else ("stop", "Cobrança removida", None, None)
+        if rule and verdict == "ok" and rule["status"] != "active":
+            verdict, reason = "blocked", "Cobrança pausada"
+        if verdict != "ok":
+            await db.collection_messages.update_one({"id": message_id, "company_id": ctx["company_id"]},
+                                                    {"$set": {"status": "blocked" if verdict == "blocked" else "expired", "reason": reason}})
             raise HTTPException(status_code=409, detail=f"Envio bloqueado: {reason}")
     new_status = "sent_manual" if action == "sent" else "dismissed"
     res = await db.collection_messages.update_one({"id": message_id, "status": "queued_manual"},
-                                                  {"$set": {"status": new_status, "sent_by": ctx["user"]["user_id"], "updated_at": now_iso()}})
+                                                  {"$set": {"status": new_status, "sent_by": ctx["user"]["user_id"], "updated_at": now_iso(),
+                                                            **({"sent_date": today_iso()} if action == "sent" else {})}})
     if res.modified_count and action == "sent":
         await db.collection_rules.update_one({"id": msg["rule_id"]}, {"$inc": {"messages_sent": 1}})
     await audit(ctx, f"collection.message_{new_status}", "collection", msg["rule_id"],

@@ -65,10 +65,15 @@ async def report(date_from: str, date_to: str, ctx: dict = Depends(require_perm(
         r = rows.get(s.get("branch_id")) or rows[None]
         r["sales"] += 1; r["billed"] += s["total"]; r["pending"] += s["balance"]; r["cost"] += s.get("cost_total", 0)
         by_sale[s["id"]] = r
-    for p in await db.payments.find({"company_id": cid, "status": "confirmed", "sale_id": {"$in": list(by_sale)}}, {"_id": 0, "sale_id": 1, "amount": 1}).to_list(100000):
-        by_sale[p["sale_id"]]["received"] += p["amount"]
+    pays = await db.payments.find({"company_id": cid, "status": "confirmed", "paid_at": {"$gte": date_from, "$lte": date_to}},
+                                  {"_id": 0, "sale_id": 1, "amount": 1}).to_list(100000)
+    older = list({p["sale_id"] for p in pays} - set(by_sale))
+    sale_branch = {s["id"]: s.get("branch_id") for s in await db.sales.find({"company_id": cid, "id": {"$in": older}}, {"_id": 0, "id": 1, "branch_id": 1}).to_list(len(older) or 1)}
+    for p in pays:
+        r = by_sale.get(p["sale_id"]) or rows.get(sale_branch.get(p["sale_id"])) or rows[None]
+        r["received"] += p["amount"]
     out = [{**r, "billed": money(r["billed"]), "received": money(r["received"]), "pending": money(r["pending"]),
-            "gross_profit": money(r["billed"] - r["cost"])} for r in rows.values() if r["sales"] or r["branch_id"]]
+            "gross_profit": money(r["billed"] - r["cost"])} for r in rows.values() if r["sales"] or r["received"] or r["branch_id"]]
     for r in out:
         r.pop("cost", None)
     total = {k: money(sum(r[k] for r in out)) for k in ("billed", "received", "pending", "gross_profit")}

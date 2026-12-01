@@ -21,7 +21,8 @@ INDEXES: dict[str, list[IndexModel]] = {
     "users": [IndexModel([("user_id", ASCENDING)], name="user_id", unique=True),
               IndexModel([("email", ASCENDING)], name="email")],
     "companies": [IndexModel([("id", ASCENDING)], name="id", unique=True),
-                  IndexModel([("settings.catalog_slug", ASCENDING)], name="catalog_slug", sparse=True),
+                  IndexModel([("settings.catalog_slug", ASCENDING)], name="catalog_slug_unique", unique=True,
+                             partialFilterExpression={"settings.catalog_slug": {"$type": "string"}}),
                   IndexModel([("created_at", DESCENDING)], name="created_desc")],
     "memberships": [IndexModel([("id", ASCENDING)], name="id", unique=True),
                     IndexModel([("user_id", ASCENDING), ("status", ASCENDING), ("company_id", ASCENDING)], name="user_status_company"),
@@ -74,6 +75,10 @@ INDEXES: dict[str, list[IndexModel]] = {
 
 
 async def ensure_indexes() -> None:
+    try:  # superseded by the unique "catalog_slug_unique" index
+        await db.companies.drop_index("catalog_slug")
+    except Exception:
+        pass
     for collection, models in INDEXES.items():
         for model in models:  # one at a time so a bad spec skips only itself
             try:

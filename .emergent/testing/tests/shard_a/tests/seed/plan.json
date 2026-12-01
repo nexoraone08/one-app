@@ -1,0 +1,6 @@
+[
+ {"entity":"client","route":"api","records":[{"name":"TEST_shard_a_Ground Client A","phone":"551199900001"},{"name":"TEST_shard_a_Ground Client B","phone":"551199900002"}]},
+ {"entity":"product","route":"api","records":[{"name":"TEST_shard_a_Ground Product A","price":50,"code":"TEST_SHARD_A_A","image_url":"https://example.com/a.png"},{"name":"TEST_shard_a_Ground Product B","price":30,"code":"TEST_SHARD_A_B"}]},
+ {"entity":"finance_entry","route":"api","records":[{"type":"expense","description":"TEST_shard_a_Ground Expense","amount":12.5,"due_date":"2026-11-30"}]},
+ {"entity":"branch","route":"api","records":[{"name":"TEST_shard_a_Ground Branch","kind":"branch"}]}
+]

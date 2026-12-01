@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Show } from "@clerk/react";
+import { useAuth } from "@clerk/react";
 import { ArrowRight, Boxes, CircleDollarSign, LockKeyhole, Receipt, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
 import { buttonVariants } from "@/components/ui/button";
@@ -21,18 +21,20 @@ const PLANS = [
 ];
 
 export default function Landing() {
+  // Entry links must be visible even while (or if) the auth script is still loading.
+  const { isLoaded, isSignedIn } = useAuth();
+  const signedIn = isLoaded && Boolean(isSignedIn);
   const cta = (
     <>
-      <Show when="signed-out">
+      {!signedIn ? (
         <Link to="/sign-in" data-testid="login-google-btn" className={cn(buttonVariants({ size: "lg" }), "h-11 gap-2 px-6 transition-transform duration-150 hover:-translate-y-0.5")}>
           Começar teste grátis de 7 dias <ArrowRight className="size-4" />
         </Link>
-      </Show>
-      <Show when="signed-in">
+      ) : (
         <Link to="/app" data-testid="go-to-app-btn" className={cn(buttonVariants({ size: "lg" }), "h-11 gap-2 px-6")}>
           Abrir minha empresa <ArrowRight className="size-4" />
         </Link>
-      </Show>
+      )}
     </>
   );
 
@@ -44,12 +46,11 @@ export default function Landing() {
           <nav className="flex items-center gap-2">
             <a href="#modulos" className="hidden text-sm text-slate-400 transition-colors duration-150 hover:text-white sm:inline">Módulos</a>
             <a href="#planos" className="hidden px-3 text-sm text-slate-400 transition-colors duration-150 hover:text-white sm:inline">Planos</a>
-            <Show when="signed-out">
+            {!signedIn ? (
               <Link to="/sign-in" data-testid="header-sign-in-btn" className={buttonVariants({ variant: "outline", size: "sm" })}>Entrar</Link>
-            </Show>
-            <Show when="signed-in">
+            ) : (
               <Link to="/app" data-testid="header-app-btn" className={buttonVariants({ size: "sm" })}>Painel</Link>
-            </Show>
+            )}
           </nav>
         </div>
       </header>

@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ClerkProvider, useAuth } from "@clerk/react";
 import { dark } from "@clerk/ui/themes";
-import { setTokenGetter } from "@/lib/api";
+import { setActiveCompany, setTokenGetter } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
 
 const appearance = {
   theme: dark,
@@ -24,7 +25,16 @@ interface ClerkConfig { enabled: boolean; publishable_key: string; proxy_url: st
 
 // Registers Clerk's getToken for the fetch layer synchronously, before child queries run.
 function AuthBridge({ children }: { children: React.ReactNode }) {
-  const { getToken, isSignedIn } = useAuth();
+  const { getToken, isSignedIn, userId, isLoaded } = useAuth();
+  const lastUser = useRef<string | null | undefined>(undefined);
+  if (isLoaded && lastUser.current !== (userId ?? null)) {
+    // Account switched (or signed out) without a full reload: drop every cached company record.
+    if (lastUser.current !== undefined) {
+      queryClient.clear();
+      setActiveCompany(null);
+    }
+    lastUser.current = userId ?? null;
+  }
   setTokenGetter(isSignedIn ? () => getToken() : null);
   return <>{children}</>;
 }

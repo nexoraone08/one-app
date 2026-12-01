@@ -94,7 +94,10 @@ function ClientDrawer({ id, onClose, onEdit }: { id: string | null; onClose: () 
     } catch (e) { toast.error(errorMessage(e)); }
   };
   const portal = useQuery({ queryKey: ["portal", id], queryFn: () => apiGet<PortalLinkStatus>(`/clients/${id}/portal-link`), enabled: Boolean(id) });
-  const [portalUrl, setPortalUrl] = useState<string | null>(null);
+  const [linkState, setLinkState] = useState<{ clientId: string; url: string } | null>(null);
+  // A generated link belongs to exactly one client: never show it in another client's drawer.
+  const portalUrl = linkState && linkState.clientId === id ? linkState.url : null;
+  const setPortalUrl = (url: string | null) => setLinkState(url && id ? { clientId: id, url } : null);
   const makeLink = useMutation({
     mutationFn: () => apiPost<PortalLink>(`/clients/${id}/portal-link`),
     onSuccess: (l) => { const url = `${window.location.origin}${l.path}`; setPortalUrl(url); void navigator.clipboard?.writeText(url); toast.success("Link gerado e copiado (o anterior foi revogado)"); void qc.invalidateQueries({ queryKey: ["portal", id] }); },

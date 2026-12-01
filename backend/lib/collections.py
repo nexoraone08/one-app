@@ -63,10 +63,14 @@ def next_run_on_or_after(rule: dict, after: date, skip: bool) -> date:
     return shift_business(start + timedelta(days=n * step), skip)
 
 
+_RESTRICT = {"auto": 0, "manual": 1, "none": 2}
+
+
 def effective_mode(client: dict, sale: dict) -> str:
-    if client.get("comm_mode") == "none":
-        return "none"  # an opt-out on the client always wins over a sale override
-    return sale.get("comm_mode") or client.get("comm_mode") or "manual"
+    """The most restrictive of the client's preference and the sale override wins:
+    a sale can tighten communication but never loosen the customer's choice."""
+    modes = [m for m in (client.get("comm_mode") or "manual", sale.get("comm_mode")) if m in _RESTRICT]
+    return max(modes, key=_RESTRICT.__getitem__)
 
 
 def collectable(sale: dict, rule: dict, today: str) -> list[dict]:

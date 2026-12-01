@@ -1,0 +1,83 @@
+backend:
+  entrypoint: "backend/server.py:45 FastAPI app"
+  routes:
+    - {method: GET, path: "/api/", handler: "backend/server.py:49 root", auth: "none", body: null, writes: [], notes: "health response"}
+    - {method: POST, path: "/api/companies", handler: "backend/routers/account.py create_company", auth: "Clerk bearer", body: "CompanyCreate", writes: ["companies", "memberships"], notes: "onboarding creates the company and owner membership; no_company is returned by context before onboarding"}
+    - {method: GET, path: "/api/context", handler: "backend/routers/account.py context", auth: "Clerk bearer", body: null, writes: [], notes: "active membership selected by X-Company-Id or earliest active membership"}
+    - {method: GET, path: "/api/me", handler: "backend/routers/account.py me", auth: "Clerk bearer", body: null, writes: [], notes: "current Clerk-backed user"}
+    - {method: "GET,POST", path: "/api/clients", handler: "backend/routers/clients.py:33,53", auth: "permission clients.view/manage", body: "ClientIn", writes: ["clients", "audit_logs"], notes: "company scoped; search uses escaped regex; duplicate policy is not explicit"}
+    - {method: "GET,PUT", path: "/api/clients/{client_id}", handler: "backend/routers/clients.py:64,78", auth: "permission clients.view/manage", body: "ClientIn", writes: ["clients", "sales denormalized name", "audit_logs"], notes: "foreign-company or missing id is 404"}
+    - {method: POST, path: "/api/clients/{client_id}/archive", handler: "backend/routers/clients.py:92", auth: "clients.manage", body: "archived query bool", writes: ["clients", "audit_logs"], notes: "soft archive"}
+    - {method: PATCH, path: "/api/clients/{client_id}/communication", handler: "backend/routers/clients.py:102", auth: "clients.communication", body: "ClientCommUpdate", writes: ["clients", "audit_logs"], notes: "auto/manual/none"}
+    - {method: "GET,POST", path: "/api/products", handler: "backend/routers/products.py:42,57", auth: "products.view/manage", body: "ProductIn", writes: ["products", "audit_logs"], notes: "image_url must be http(s); code collision is 409"}
+    - {method: PUT, path: "/api/products/{product_id}", handler: "backend/routers/products.py:68", auth: "products.manage", body: "ProductIn", writes: ["products", "audit_logs"], notes: "company scoped; code collision 409"}
+    - {method: POST, path: "/api/products/{product_id}/stock", handler: "backend/routers/products.py:81", auth: "stock.manage", body: "StockMoveIn", writes: ["products", "stock_movements", "audit_logs"], notes: "branch stock and negative-stock setting apply"}
+    - {method: "GET,POST", path: "/api/sales", handler: "backend/routers/sales.py:70,94", auth: "sales.view/create", body: "SaleCreate", writes: ["sales", "payments optional", "stock_movements", "audit_logs"], notes: "client/products must belong to company; dates use ISO; idempotency_key deduplicates"}
+    - {method: POST, path: "/api/sales/{sale_id}/payments", handler: "backend/routers/sales.py:241", auth: "payments.register", body: "PaymentIn", writes: ["sales", "payments", "audit_logs"], notes: "atomic remaining guard returns 409 on overpay"}
+    - {method: POST, path: "/api/payments/{payment_id}/reverse", handler: "backend/routers/sales.py:253", auth: "payments.reverse", body: "PaymentReverse", writes: ["payments", "sales", "audit_logs"], notes: "confirmed payment only; reason required"}
+    - {method: POST, path: "/api/sales/{sale_id}/cancel", handler: "backend/routers/sales.py:273", auth: "sales.cancel", body: "SaleCancel", writes: ["sales", "stock_movements", "collection_rules/messages", "audit_logs"], notes: "restores sale stock movements"}
+    - {method: "GET,POST", path: "/api/finance/entries", handler: "backend/routers/finance.py:38,56", auth: "finance.view/manage", body: "FinanceEntryIn", writes: ["finance_entries", "audit_logs"], notes: "invalid dates 422; paid flag creates paid entry"}
+    - {method: "GET,POST", path: "/api/collections/rules", handler: "backend/routers/collections.py:39,53", auth: "collections.view/manage", body: "CollectionRuleIn", writes: ["collection_rules", "audit_logs"], notes: "one active/paused rule per sale; start cannot be past"}
+    - {method: "GET,POST", path: "/api/branches", handler: "backend/routers/branches.py:14,30", auth: "context/manage", body: "BranchIn", writes: ["branches", "audit_logs"], notes: "Premium module; duplicate name 409 and invalid parent 422"}
+    - {method: GET, path: "/api/audit", handler: "backend/routers/account.py or audit router", auth: "audit.view", body: null, writes: [], notes: "company scoped; action filter must be literal prefix"}
+    - {method: "GET,POST", path: "/api/ai/assistant/ask", handler: "backend/routers/ai.py:33", auth: "ai.assistant plus finance.view", body: "AskIn", writes: ["ai_messages", "ai_usage"], notes: "SSE data delta/done; LLM exceptions emit clean error event"}
+    - {method: POST, path: "/api/ai/admin/command", handler: "backend/routers/ai.py:65", auth: "ai.admin", body: "AskIn", writes: ["ai_commands"], notes: "plan then confirmation; critical confirmation is exact company name"}
+    - {method: "GET,POST", path: "/api/clients/{client_id}/portal-link", handler: "backend/routers/public.py:40,55", auth: "clients.manage/view", body: null, writes: ["portal_tokens", "audit_logs"], notes: "new link revokes prior; public token is SHA-256 stored"}
+    - {method: GET, path: "/api/public/catalog/{slug}", handler: "backend/routers/public.py:24", auth: "none", body: null, writes: [], notes: "returns price and availability, never cost; stock quantity is removed"}
+    - {method: GET, path: "/api/public/portal/{token}", handler: "backend/routers/public.py:70", auth: "none token", body: null, writes: ["portal_tokens last_access_at"], notes: "invalid/revoked/expired token 404 and data is client-bound"}
+    - {method: "POST", path: "/api/cron/collections", handler: "backend/routers/collections.py:217", auth: "WEBHOOK_CRON_SECRET bearer", body: "run_id", writes: ["cron_runs", "collection messages"], notes: "missing bearer 401"}
+  models:
+    - {name: user, file: "backend/lib/tenancy.py:43", fields: {user_id: "Clerk subject", email: "lowercase profile", email_verified: "bool"}, storage: "users", validators: ["created on first verified request"]}
+    - {name: membership, file: "backend/routers/team.py:50", fields: {company_id: "required", email: "EmailStr", role: "role string", status: "invited/active/blocked/revoked"}, storage: "memberships", validators: ["role hierarchy", "owner/self protection", "permissions subset"]}
+    - {name: client, file: "backend/models/schemas.py:39", fields: {name: "2-120 required", email: "EmailStr or null", comm_mode: "auto/manual/none server default"}, storage: "clients", validators: ["company scope"]}
+    - {name: product, file: "backend/models/schemas.py:59", fields: {name: "1-120", price: "float >= 0", image_url: "http(s) or null", code: "optional"}, storage: "products", validators: ["duplicate code 409"]}
+    - {name: sale, file: "backend/models/schemas.py:99", fields: {client_id: "required", items: "at least one", payment_type: "cash/installments/deferred", discount: "nonnegative"}, storage: "sales", validators: ["company foreign keys", "installment sum", "discount limit", "ISO dates"]}
+    - {name: payment, file: "backend/models/schemas.py:123", fields: {installment_id: "required", amount: ">0", method: "payment method"}, storage: "payments", validators: ["remaining guard 409", "reverse reason min 3"]}
+    - {name: finance_entry, file: "backend/models/schemas.py:166", fields: {type: "expense/income", description: "2-200", amount: ">0", due_date: "ISO"}, storage: "finance_entries", validators: ["invalid date 422"]}
+    - {name: collection_rule, file: "backend/models/schemas.py:183", fields: {sale_id: "required", start_date: "ISO", frequency: "enum", max_messages: "1-60"}, storage: "collection_rules", validators: ["one active rule per sale", "blocks and paid/cancelled stop"]}
+    - {name: branch, file: "backend/models/schemas.py:205", fields: {name: "2-80", kind: "branch/department", parent_id: "optional"}, storage: "branches", validators: ["same-company parent"]}
+  storage: {kind: mongodb, db_env: "DB_NAME", client: "backend/lib/db.py:13-15", collections: ["users", "companies", "memberships", "clients", "products", "sales", "payments", "stock_movements", "finance_entries", "collection_rules", "collection_messages", "ai_messages", "ai_commands", "ai_usage", "branches", "portal_tokens", "daily_summaries", "audit_logs"]}
+  auth: {scheme: "Clerk JWT bearer or __session cookie", login: "Google-only Clerk /sign-in ticket", register: "POST /api/companies after first Clerk sign-in", roles: ["owner", "admin", "manager", "finance", "seller", "stock", "operator"], admin: "ADMIN_EMAIL verified email"}
+  background: [{kind: cron, file: "backend/routers/collections.py:207-237", schedule: "15 minutes externally", effect: "daily summary and collection processing"}]
+  integrations: [{name: "Clerk", file: "backend/clerk_auth.py:112", keys_from: "CLERK_SECRET_KEY", mocked: false}, {name: "Emergent LLM", file: "backend/lib/ai.py", keys_from: "EMERGENT_LLM_KEY", mocked: false}, {name: "WhatsApp", file: "backend/lib/collections.py:170", keys_from: "none", mocked: false}]
+frontend:
+  entry: "frontend/src/App.tsx:35"
+  api_client: "frontend/src/lib/api.ts:34 (relative /api, Clerk bearer, X-Company-Id)"
+  routes: [{path: "/", component: "frontend/src/pages/Landing.tsx"}, {path: "/onboarding", component: "frontend/src/pages/Onboarding.tsx"}, {path: "/app", component: "frontend/src/components/layout/AppShell.tsx"}, {path: "/app/clients", component: "frontend/src/pages/Clients.tsx"}, {path: "/app/products", component: "frontend/src/pages/Products.tsx"}, {path: "/app/sales", component: "frontend/src/pages/Sales.tsx"}, {path: "/app/finance", component: "frontend/src/pages/Finance.tsx"}, {path: "/app/collections", component: "frontend/src/pages/Collections.tsx"}, {path: "/app/ai", component: "frontend/src/pages/Ai.tsx"}, {path: "/app/branches", component: "frontend/src/pages/Branches.tsx"}, {path: "/c/:slug", component: "frontend/src/pages/PublicCatalog.tsx"}, {path: "/portal/:token", component: "frontend/src/pages/Portal.tsx"}]
+  pages: [{file: "frontend/src/pages/Clients.tsx", calls: ["/clients CRUD", "communication", "portal-link"], test_ids: [], state: "React Query"}, {file: "frontend/src/pages/Products.tsx", calls: ["/products CRUD", "stock"], test_ids: [], state: "React Query"}, {file: "frontend/src/pages/Sales.tsx", calls: ["/sales list"], test_ids: [], state: "React Query"}, {file: "frontend/src/pages/Finance.tsx", calls: ["/finance entries, receivables, report"], test_ids: [], state: "React Query"}, {file: "frontend/src/pages/Collections.tsx", calls: ["/collections rules, messages, calendar"], test_ids: [], state: "React Query"}, {file: "frontend/src/pages/Ai.tsx", calls: ["assistant SSE", "admin command"], test_ids: [], state: "React Query plus stream"}, {file: "frontend/src/components/layout/AppShell.tsx", calls: ["navigation and mobile menu"], test_ids: [], state: "outlet"}]
+config: {backend_env: {MONGO_URL: "set in backend/.env", DB_NAME: "set in backend/.env", CLERK_SECRET_KEY: "set in backend/.env"}, frontend_env: {VITE_API: "not used; API is relative /api"}, supervisor: ["backend", "frontend", "mongodb", "nginx-code-proxy", "webhook-crond"]}
+shipped_state:
+  taken_at: "not completed: Google Clerk credentials require helper-issued tokens; no application writes were made"
+  credentials: []
+  counts: {}
+observations:
+  - "I received a cold snapshot with captured OpenAPI and healthy backend/frontend/mongodb, but supervisor status is marked error because code-server is stopped; code-server is not an application dependency."
+  - "I could not complete the required no-retry shipped login/count census without risking Clerk account state; this remains a preparation limitation, not a product result."
+  - "I found no test ids in the pages read; cases must use accessible labels or route/API contracts."
+  - "I found no write path for users or sessions because Clerk owns those records; user/session seed scripts are manifest null."
+files_read:
+  - "backend/server.py: entrypoint, router registration, CORS"
+  - "backend/models/schemas.py: request validators and field contracts"
+  - "backend/lib/db.py: Mongo client, collections and indexes"
+  - "backend/clerk_auth.py: Clerk token verification and 401 behavior"
+  - "backend/lib/tenancy.py: company selection, roles, permissions and admin guard"
+  - "backend/lib/audit.py: append-only audit writes"
+  - "backend/lib/collections.py: collection evaluation, blocks, scheduling and manual queue"
+  - "backend/routers/clients.py: client CRUD, communication and tenant checks"
+  - "backend/routers/products.py: product CRUD, image validation and stock"
+  - "backend/routers/sales.py: sales, installments, payments, reversal and cancellation"
+  - "backend/routers/finance.py: entries, receivables and period report"
+  - "backend/routers/collections.py: rules, messages, calendar and cron auth"
+  - "backend/routers/team.py: invite, role/permission guards and revocation"
+  - "backend/routers/branches.py: branch CRUD and report"
+  - "backend/routers/ai.py: assistant SSE, admin confirmation and daily summary"
+  - "backend/routers/public.py: catalog, portal token lifecycle and tenant boundary"
+  - "frontend/src/lib/api.ts: bearer/company client state and error contract"
+  - "frontend/src/App.tsx: page and public route map"
+  - "artifacts/source-inventory.json: complete source inventory"
+  - "artifacts/openapi.json: captured API schema"
+  - " /app/.emergent/testing/seed_templates/shared.py: deterministic namespace, API write and readback helper"
+  - " /app/.emergent/testing/seed_templates/seed_runner.py: dependency-ordered runner and alias ids output"
+  - " /app/.emergent/testing/generated/seed_check.py: current Clerk principal and company validation"
+  - "I verified client, product, finance_entry and branch API templates with two ctxb records and real post-write readback; only client was rerun to prove existing=2 idempotency."
+  - "I did not verify sale, collection_rule or membership because they require a prepared parent sale/role fixture; I recorded this as the concrete remaining blocker rather than creating unscoped data."

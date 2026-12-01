@@ -61,7 +61,7 @@ function EntryDialog({ open, onOpenChange, initial, type }: { open: boolean; onO
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader><DialogTitle>{initial ? `Editar ${kind}` : `Nova ${kind}`}</DialogTitle></DialogHeader>
-        <form id="entry-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, notes: f.notes || null, paid_at: f.paid ? f.paid_at || f.due_date : null }); }}>
+        <form id="entry-form" className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate({ ...f, notes: f.notes || null, paid_at: f.paid ? f.paid_at || today() : null }); }}>
           <div className="sm:col-span-2"><Field label="Descrição *"><Input data-testid="entry-description-input" required minLength={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field></div>
           <Field label="Categoria">
             <select data-testid="entry-category-select" className={nativeSelect} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
@@ -75,6 +75,9 @@ function EntryDialog({ open, onOpenChange, initial, type }: { open: boolean; onO
             <label className="flex items-center gap-2 text-sm text-slate-300 sm:col-span-2">
               <input data-testid="entry-paid-checkbox" type="checkbox" className="accent-blue-600" checked={f.paid} onChange={(e) => setF({ ...f, paid: e.target.checked })} /> Já {f.type === "expense" ? "paga" : "recebida"}
             </label>
+          )}
+          {!initial && f.paid && (
+            <Field label={f.type === "expense" ? "Pago em" : "Recebido em"}><Input data-testid="entry-paid-at-input" type="date" max={today()} value={f.paid_at || today()} onChange={(e) => setF({ ...f, paid_at: e.target.value })} /></Field>
           )}
           <div className="sm:col-span-2"><Field label="Observações"><Input data-testid="entry-notes-input" value={f.notes ?? ""} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field></div>
         </form>

@@ -179,14 +179,21 @@ async def generate_daily(company: dict, source: str) -> dict:
     return doc
 
 
+def _need_finance(ctx: dict) -> None:
+    if "finance.view" not in ctx["perms"]:  # the summary lists debtors and money figures
+        raise HTTPException(status_code=403, detail="Sem permissão para ver dados financeiros")
+
+
 @router.get("/daily-summary")
 async def daily_summary(ctx: dict = Depends(require_perm("ai.assistant"))):
     from lib.dates import today_iso as _today
+    _need_finance(ctx)
     return await db.daily_summaries.find_one({"company_id": ctx["company_id"], "date": _today()}, {"_id": 0})
 
 
 @router.post("/daily-summary/generate")
 async def daily_generate(ctx: dict = Depends(require_perm("ai.assistant"))):
+    _need_finance(ctx)
     await ai.consume_quota(ctx, "daily")
     return {k: v for k, v in (await generate_daily(ctx["company"], "manual")).items() if k != "_id"}
 

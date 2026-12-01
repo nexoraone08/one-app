@@ -141,6 +141,19 @@ export default function Collections() {
   const onError = (e: unknown) => { toast.error(errorMessage(e)); refresh(); };
   const act = useMutation({ mutationFn: (p: { id: string; action: "sent" | "dismiss" }) => apiPost(`/collections/messages/${p.id}/${p.action}`), onSuccess: (_d, p) => { toast.success(p.action === "sent" ? "Envio registrado" : "Mensagem descartada"); refresh(); }, onError });
   const setStatus = useMutation({ mutationFn: (p: { id: string; status: "active" | "paused" | "cancelled" }) => apiPatch(`/collections/rules/${p.id}`, { status: p.status }), onSuccess: () => { toast.success("Cobrança atualizada"); refresh(); }, onError });
+  // Re-validate on the server right before opening WhatsApp: current balance, pauses and blocks.
+  const openWa = async (id: string) => {
+    const w = window.open("", "_blank");
+    if (w) w.opener = null;
+    const fresh = await msgs.refetch();
+    void qc.invalidateQueries({ queryKey: ["collections", "rules"] });
+    const cur = fresh.data?.find((x) => x.id === id);
+    const link = cur?.status === "queued_manual" ? waLink(cur.phone, cur.text ?? "") : null;
+    if (link && w) { w.location.href = link; return; }
+    w?.close();
+    if (link) { window.location.href = link; return; }
+    toast.error(cur ? `Envio bloqueado: ${cur.reason ?? "cobrança não está mais elegível"}` : "Mensagem não está mais na fila");
+  };
   const queue = useMemo(() => (msgs.data ?? []).filter((m) => m.status === "queued_manual"), [msgs.data]);
   const manage = ctx.can("collections.manage");
   const block = ctx.data?.settings.messaging_block;
@@ -173,7 +186,7 @@ export default function Collections() {
                 <p className="mt-2 rounded-lg bg-[#0B0F19] p-3 text-sm text-slate-300" data-testid={`queue-text-${m.id}`}>{m.text}</p>
                 {manage && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {link && <a href={link} target="_blank" rel="noreferrer" data-testid={`queue-open-wa-${m.id}`} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-emerald-400/30 px-2.5 text-sm text-emerald-300 transition-colors duration-150 hover:bg-emerald-500/10"><MessageCircle className="size-4" /> Abrir WhatsApp</a>}
+                    {link && <button type="button" onClick={() => void openWa(m.id)} data-testid={`queue-open-wa-${m.id}`} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-emerald-400/30 px-2.5 text-sm text-emerald-300 transition-colors duration-150 hover:bg-emerald-500/10"><MessageCircle className="size-4" /> Abrir WhatsApp</button>}
                     <Button size="sm" data-testid={`queue-mark-sent-${m.id}`} disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "sent" })}><Check className="size-4" /> Marcar como enviada</Button>
                     <Button size="sm" variant="ghost" data-testid={`queue-dismiss-${m.id}`} disabled={act.isPending} onClick={() => act.mutate({ id: m.id, action: "dismiss" })}><X className="size-4" /> Descartar</Button>
                   </div>
